@@ -14,14 +14,20 @@ struct SquadApp: App {
 }
 
 struct ContentView: View {
+    /// Launching with `-startTab group` (or `me`) opens that tab; CI uses it for screenshots.
+    @State private var tab = UserDefaults.standard.string(forKey: "startTab") ?? "home"
+
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             HomeView()
                 .tabItem { Label("Home", systemImage: "house") }
+                .tag("home")
             GroupGridView()
                 .tabItem { Label("Group", systemImage: "person.3") }
+                .tag("group")
             MyAvailabilityView()
                 .tabItem { Label("Me", systemImage: "calendar") }
+                .tag("me")
         }
     }
 }

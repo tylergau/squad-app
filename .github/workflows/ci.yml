@@ -49,11 +49,40 @@ jobs:
             -scheme Squad \
             -destination "id=$SIM_UDID" \
             -resultBundlePath TestResults.xcresult \
+            -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             > xcodebuild.log 2>&1
           status=$?
           grep -E "error:|Test Case|Executed|\*\* (BUILD|TEST)" xcodebuild.log | tail -300
           exit $status
+
+      - name: Take screenshots in the simulator
+        run: |
+          APP=$(find build/Build/Products -maxdepth 2 -name 'Squad.app' -path '*iphonesimulator*' | head -1)
+          echo "App: $APP"
+          xcrun simctl boot "$SIM_UDID" 2>/dev/null || true
+          xcrun simctl bootstatus "$SIM_UDID" -b
+          xcrun simctl status_bar "$SIM_UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 || true
+          xcrun simctl install "$SIM_UDID" "$APP"
+          mkdir -p screenshots
+          for tab in home group me; do
+            xcrun simctl terminate "$SIM_UDID" com.tylergau.squad 2>/dev/null || true
+            xcrun simctl launch "$SIM_UDID" com.tylergau.squad -startTab "$tab"
+            sleep 6
+            xcrun simctl io "$SIM_UDID" screenshot "screenshots/$tab.png"
+          done
+          xcrun simctl ui "$SIM_UDID" appearance dark
+          xcrun simctl terminate "$SIM_UDID" com.tylergau.squad || true
+          xcrun simctl launch "$SIM_UDID" com.tylergau.squad -startTab group
+          sleep 6
+          xcrun simctl io "$SIM_UDID" screenshot "screenshots/group-dark.png"
+          ls -la screenshots
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/
 
       - name: Upload logs on failure
         if: failure()
