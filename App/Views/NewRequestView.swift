@@ -144,10 +144,10 @@ struct NewRequestView: View {
             TextField("Name it, e.g. Holiday dinner", text: $title)
         }
         Section {
-            HStack {
+            HStack(spacing: 6) {
                 presetButton("This weekend", start: upcomingSaturday(offset: -1), length: 3)
                 presetButton("Next week", start: nextMonday(), length: 7)
-                presetButton("Next 2 weeks", start: Date(), length: 14)
+                presetButton("2 weeks", start: Date(), length: 14)
             }
             DatePicker("From", selection: $firstDate, in: Date()..., displayedComponents: .date)
             DatePicker("To", selection: $lastDate, in: firstDate..., displayedComponents: .date)
@@ -155,14 +155,22 @@ struct NewRequestView: View {
             Text("Which dates?")
         }
         Section {
-            HStack {
+            HStack(spacing: 8) {
                 ForEach(PartOfDay.allCases) { part in
+                    let isOn = parts.contains(part)
                     Button {
-                        if parts.contains(part) { parts.remove(part) } else { parts.insert(part) }
+                        if isOn { parts.remove(part) } else { parts.insert(part) }
                     } label: {
-                        Label(part.label, systemImage: Theme.icon(for: part))
+                        VStack(spacing: 4) {
+                            Image(systemName: Theme.icon(for: part))
+                            Text(part.label).font(.caption.weight(.semibold)).lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .foregroundStyle(isOn ? Color.white : Color.primary)
+                        .background(isOn ? Theme.blue : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
-                    .buttonStyle(ChipStyle(isOn: parts.contains(part), tint: Theme.blue))
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isOn ? .isSelected : [])
                 }
             }
         } header: {
@@ -206,7 +214,8 @@ struct NewRequestView: View {
             lastDate = end
         }
         .buttonStyle(ChipStyle(isOn: isOn, tint: Theme.blue))
-        .font(.caption)
+        .lineLimit(1)
+        .fixedSize()
     }
 
     private func upcomingSaturday(offset: Int) -> Date {

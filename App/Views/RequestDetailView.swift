@@ -125,9 +125,11 @@ struct RequestDetailView: View {
                             Text(mine.isEmpty ? "You can't make any" : "\(mine.count) picked").font(.subheadline).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Text("Edit")
+                        Text("Edit").foregroundStyle(Theme.accent)
                     }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("When are you free?").font(.headline)
@@ -157,7 +159,9 @@ struct RequestDetailView: View {
                             Spacer()
                             AvatarStack(members: free, size: 22)
                         }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                 }
             }
         }
