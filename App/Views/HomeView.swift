@@ -7,45 +7,63 @@ struct HomeView: View {
     @State private var composer: Composer?
     @State private var openedStartScreen = false
     @State private var showingSettings = false
+    @State private var squadSheet: SquadSheet?
+    @State private var showingInvite = false
 
     var body: some View {
         NavigationStack(path: $path) {
             List {
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            AvatarStack(members: store.members, size: 30)
-                            Spacer()
-                            LogoMark(size: 34)
+                if store.squad == nil {
+                    NoSquadView(sheet: $squadSheet)
+                        .listRowBackground(Color.clear)
+                } else {
+                    Section {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                AvatarStack(members: Array(store.members.prefix(8)), size: 30)
+                                Spacer()
+                                LogoMark(size: 34)
+                            }
+                            SquadSwitcher(sheet: $squadSheet)
+                            HStack {
+                                Text(store.members.count == 1 ? "Just you so far" : "\(store.members.count) people")
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Button {
+                                    showingInvite = true
+                                } label: {
+                                    Label("Invite", systemImage: "person.badge.plus")
+                                        .font(.subheadline.weight(.semibold))
+                                }
+                                .buttonStyle(.borderless)
+                            }
                         }
-                        Text(Squad.groupName).font(.largeTitle.bold())
-                        Text("\(store.members.count) friends").foregroundStyle(.secondary)
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 4, trailing: 4))
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 4, trailing: 4))
 
-                    VStack(spacing: 10) {
-                        ActionButton(type: .now, detail: "Ask the group for right now or tonight") { composer = .now }
-                        ActionButton(type: .date, detail: "Set a range, everyone taps their times") { composer = .date }
-                        ActionButton(type: .place, detail: "Vote on where to go") { composer = .place }
+                        VStack(spacing: 10) {
+                            ActionButton(type: .now, detail: "Ask the group for right now or tonight") { composer = .now }
+                            ActionButton(type: .date, detail: "Set a range, everyone taps their times") { composer = .date }
+                            ActionButton(type: .place, detail: "Vote on where to go") { composer = .place }
+                        }
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
                     }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
-                }
 
-                if !store.needsMyAnswer.isEmpty {
-                    Section("Needs your answer") {
-                        ForEach(store.needsMyAnswer) { RequestRow(request: $0, needsMe: true) }
+                    if !store.needsMyAnswer.isEmpty {
+                        Section("Needs your answer") {
+                            ForEach(store.needsMyAnswer) { RequestRow(request: $0, needsMe: true) }
+                        }
                     }
-                }
-                if !store.upcomingPlans.isEmpty {
-                    Section("Coming up") {
-                        ForEach(store.upcomingPlans) { PlanRow(plan: $0) }
+                    if !store.upcomingPlans.isEmpty {
+                        Section("Coming up") {
+                            ForEach(store.upcomingPlans) { PlanRow(plan: $0) }
+                        }
                     }
-                }
-                if !store.waitingOnOthers.isEmpty {
-                    Section("Waiting on others") {
-                        ForEach(store.waitingOnOthers) { RequestRow(request: $0, needsMe: false) }
+                    if !store.waitingOnOthers.isEmpty {
+                        Section("Waiting on others") {
+                            ForEach(store.waitingOnOthers) { RequestRow(request: $0, needsMe: false) }
+                        }
                     }
                 }
             }
@@ -58,6 +76,25 @@ struct HomeView: View {
                 }
             }
             .sheet(isPresented: $showingSettings) { GroupSettingsView() }
+            .sheet(item: $squadSheet) { sheet in
+                switch sheet {
+                case .create: CreateSquadView()
+                case let .join(code): JoinSquadView(code: code)
+                }
+            }
+            .sheet(isPresented: $showingInvite) {
+                if let squad = store.squad {
+                    NavigationStack {
+                        Form {
+                            Section { InviteCard(squad: squad) } header: { Text(squad.name) }
+                        }
+                        .navigationTitle("Invite")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showingInvite = false }.bold() } }
+                    }
+                    .presentationDetents([.medium, .large])
+                }
+            }
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case let .request(id): RequestDetailView(requestID: id)
@@ -71,8 +108,13 @@ struct HomeView: View {
             }
             .onAppear(perform: openStartScreen)
             .onOpenURL { url in
+                // isquad://join/CODE from an invite.
+                if let code = InviteCode.code(from: url) {
+                    squadSheet = .join(InviteCode.display(code))
+                    return
+                }
                 // isquad://new/date and isquad://new/place, from the iMessage extension.
-                guard url.scheme == "isquad", url.host == "new" else { return }
+                guard url.scheme == "isquad", url.host == "new", store.squad != nil else { return }
                 switch url.lastPathComponent {
                 case "date": composer = .date
                 case "place": composer = .place
@@ -92,8 +134,30 @@ struct HomeView: View {
         case "now": composer = .now
         case "newdate": composer = .date
         case "settings": showingSettings = true
+        case "invite": showingInvite = true
+        case "join": squadSheet = .join("SQD-777")
+        case "create": squadSheet = .create
         default: break
         }
+    }
+}
+
+/// Home when you're not in any squad yet.
+struct NoSquadView: View {
+    @Binding var sheet: SquadSheet?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            LogoMark(size: 56)
+            Text("Start a squad").font(.largeTitle.bold())
+            Text("A squad is a group you plan with: your friends, your family, a team. You can be in as many as you like.")
+                .foregroundStyle(.secondary)
+            Button("Create a squad") { sheet = .create }
+                .buttonStyle(BigButtonStyle())
+            Button("Join with a code") { sheet = .join("") }
+                .buttonStyle(BigButtonStyle(tint: Theme.blue))
+        }
+        .padding(.vertical, 12)
     }
 }
 
@@ -183,13 +247,13 @@ struct PlansView: View {
                     ForEach(store.openRequests) { RequestRow(request: $0, needsMe: $0.needsAnswer(from: store.meID)) }
                 }
                 Section("Calendar") {
-                    if store.plans.isEmpty {
+                    if store.squadPlans.isEmpty {
                         Text("Nothing locked in yet").foregroundStyle(.secondary)
                     }
-                    ForEach(store.plans) { PlanRow(plan: $0) }
+                    ForEach(store.squadPlans) { PlanRow(plan: $0) }
                 }
             }
-            .navigationTitle("Plans")
+            .navigationTitle(store.squad == nil ? "Plans" : "Plans · \(store.squadName)")
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case let .request(id): RequestDetailView(requestID: id)

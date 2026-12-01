@@ -23,15 +23,25 @@ enum Appearance: String, CaseIterable, Identifiable {
     }
 }
 
-/// First-launch wizard: who you are, solo or with a partner, look, and permissions.
+/// First-launch wizard: your name, create or join a squad, solo or with a partner, look, and permissions.
 struct WelcomeView: View {
     @EnvironmentObject private var store: SquadStore
     @AppStorage("appearance") private var appearance = Appearance.system.rawValue
     @AppStorage("onboarded") private var onboarded = false
 
-    enum Step: Int, CaseIterable { case hello, who, partner, look, permissions }
-    @State private var step: Step = .hello
+    enum Step: Int, CaseIterable { case hello, name, squad, partner, look, permissions }
+    @State private var step: Step = {
+        // Screenshot hook: -welcomeStep squad
+        let wanted = UserDefaults.standard.string(forKey: "welcomeStep")
+        return Step.allCases.first { "\($0)" == wanted } ?? .hello
+    }()
     @State private var withPartner = true
+    @State private var name = ""
+    enum SquadChoice { case create, join, keep }
+    @State private var squadChoice: SquadChoice = .create
+    @State private var squadName = ""
+    @State private var code = ""
+    @State private var joinError: String?
     @State private var calendarStatus: String?
     @State private var notificationStatus: String?
     private let calendar = CalendarService()
@@ -45,7 +55,8 @@ struct WelcomeView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     switch step {
                     case .hello: hello
-                    case .who: who
+                    case .name: nameStep
+                    case .squad: squadStep
                     case .partner: partner
                     case .look: look
                     case .permissions: permissions
@@ -61,13 +72,50 @@ struct WelcomeView: View {
                 }
                 Button(step == .permissions ? "Let's go" : "Continue", action: next)
                     .buttonStyle(BigButtonStyle())
+                    .disabled(!canContinue)
+                    .opacity(canContinue ? 1 : 0.5)
             }
             .padding(24)
         }
     }
 
+    private var canContinue: Bool {
+        switch step {
+        case .name: return !name.trimmingCharacters(in: .whitespaces).isEmpty
+        case .squad:
+            switch squadChoice {
+            case .create: return !squadName.trimmingCharacters(in: .whitespaces).isEmpty
+            case .join: return InviteCode.normalize(code) != nil
+            case .keep: return true
+            }
+        default: return true
+        }
+    }
+
     private func next() {
-        if step == .partner && !withPartner { store.setMyPartner(nil) }
+        joinError = nil
+        switch step {
+        case .name:
+            store.setMyName(name)
+        case .squad:
+            switch squadChoice {
+            case .create:
+                store.createSquad(name: squadName)
+            case .join:
+                if case let .failure(reason) = store.joinSquad(code: code) {
+                    joinError = JoinSquadView.message(for: reason)
+                    return
+                }
+            case .keep:
+                break
+            }
+            // Coming back to this step shouldn't create or join twice.
+            squadChoice = .keep
+        case .partner:
+            if !withPartner { store.setMyPartner(nil) }
+        default:
+            break
+        }
         if let n = Step(rawValue: step.rawValue + 1) {
             step = n
         } else {
@@ -81,7 +129,7 @@ struct WelcomeView: View {
         VStack(alignment: .leading, spacing: 16) {
             LogoMark(size: 88)
             Text("Welcome to iSquad").font(.largeTitle.bold())
-            Text("Plan hangouts with \(Squad.groupName) without the endless group-chat back and forth.")
+            Text("Plan hangouts with your people without the endless group-chat back and forth.")
                 .font(.title3).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 14) {
                 feature(.now, "Anyone free?", "Ask about right now, tonight or any day. Everyone taps In, Maybe or Out.")
@@ -102,28 +150,59 @@ struct WelcomeView: View {
         }
     }
 
-    private var who: some View {
+    private var nameStep: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Which one are you?").font(.title.bold())
-            Text("Tap your name.").foregroundStyle(.secondary)
-            ForEach(store.members) { member in
-                Button {
-                    store.meID = member.id
-                } label: {
-                    HStack(spacing: 12) {
-                        Avatar(member: member, size: 36)
-                        Text(member.name).font(.headline).foregroundStyle(.primary)
+            Text("What's your name?").font(.title.bold())
+            Text("This is how you'll show up to your squads.").foregroundStyle(.secondary)
+            TextField("First name", text: $name)
+                .font(.title2)
+                .textInputAutocapitalization(.words)
+                .autocorrectionDisabled()
+                .padding(14)
+                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+        }
+        .onAppear { if name.isEmpty { name = store.myName } }
+    }
+
+    private var squadStep: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Your squad").font(.title.bold())
+            Text("Start one and invite people with a code, or join one with a code someone sent you. You can be in as many squads as you like.")
+                .foregroundStyle(.secondary)
+            Picker("Squad", selection: $squadChoice) {
+                Text("Create").tag(SquadChoice.create)
+                Text("Join with a code").tag(SquadChoice.join)
+                if !store.squads.isEmpty { Text("Keep mine").tag(SquadChoice.keep) }
+            }
+            .pickerStyle(.segmented)
+            switch squadChoice {
+            case .create:
+                TextField("Squad name, e.g. The Squad", text: $squadName)
+                    .font(.title3)
+                    .textInputAutocapitalization(.words)
+                    .padding(14)
+                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+                Text("You'll get a code to send to everyone you want in it.").font(.footnote).foregroundStyle(.secondary)
+            case .join:
+                CodeField(code: $code)
+                    .padding(14)
+                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+                Text(joinError ?? "Six letters and numbers, like SQD-777.")
+                    .font(.footnote)
+                    .foregroundStyle(joinError == nil ? Color.secondary : Color.red)
+            case .keep:
+                ForEach(store.squads) { squad in
+                    HStack {
+                        Text(squad.name).font(.headline)
                         Spacer()
-                        if store.meID == member.id {
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent).font(.title3)
-                        }
+                        Text("\(squad.members.count) people").foregroundStyle(.secondary)
                     }
                     .padding(12)
                     .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
                 }
-                .buttonStyle(.plain)
             }
         }
+        .onAppear { if !store.squads.isEmpty && squadName.isEmpty && code.isEmpty { squadChoice = .keep } }
     }
 
     private var partner: some View {
@@ -134,7 +213,10 @@ struct WelcomeView: View {
                 Text("Me + a partner").tag(true)
             }
             .pickerStyle(.segmented)
-            if withPartner {
+            if withPartner && store.members.count < 2 {
+                Text("Nobody else is in \(store.squadName) yet. Once your partner joins, pick them in Settings and you can fill in each other's times.")
+                    .foregroundStyle(.secondary)
+            } else if withPartner {
                 Text("Partners can fill in each other's times. Who's yours?").foregroundStyle(.secondary)
                 ForEach(store.members.filter { $0.id != store.meID }) { member in
                     Button {
@@ -153,7 +235,7 @@ struct WelcomeView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                Text("Picking someone who's already paired moves them to you. You can change this later in Settings.")
+                Text("This carries over to every squad you're both in. You can change it later in Settings.")
                     .font(.footnote).foregroundStyle(.secondary)
             } else {
                 Text("You'll answer just for yourself. You can add a partner any time in Settings.")

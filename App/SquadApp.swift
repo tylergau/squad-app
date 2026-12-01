@@ -3,7 +3,7 @@ import SquadKit
 
 @main
 struct SquadApp: App {
-    @StateObject private var store = SquadStore.sample()
+    @StateObject private var store = SquadStore.launch()
 
     var body: some Scene {
         WindowGroup {

@@ -83,6 +83,9 @@ jobs:
           shot 06-pick-a-place -onboarded YES -startScreen place
           shot 07-anyone-free-new -onboarded YES -startScreen now
           shot 08-group-settings -onboarded YES -startScreen settings
+          shot 11-welcome-squad -onboarded NO -welcomeStep squad
+          shot 12-invite -onboarded YES -startScreen invite
+          shot 13-join -onboarded YES -startScreen join
           xcrun simctl ui "$SIM_UDID" appearance dark
           shot 09-home-dark -onboarded YES -startScreen home
           shot 10-pick-your-times-dark -onboarded YES -startScreen pick

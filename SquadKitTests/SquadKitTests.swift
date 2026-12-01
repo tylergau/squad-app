@@ -67,7 +67,7 @@ final class SlotSuggesterTests: XCTestCase {
 
 final class RequestTests: XCTestCase {
     private var days: DayFormatter!
-    let members = Squad.members
+    let members = SampleSquad.members()
 
     override func setUp() {
         var calendar = Calendar(identifier: .gregorian)
@@ -155,14 +155,14 @@ final class GroupTests: XCTestCase {
     func testSubGroupRequestsOnlyNudgeAndAskInvitees() {
         var r = HangoutRequest.anyoneFree(when: .tonight, activity: "Drinks", organizerID: "jess")
         r.inviteeIDs = ["jess", "grace", "kim"]
-        XCTAssertEqual(r.invitees(in: Squad.members).map(\.id), ["jess", "kim", "grace"])
-        XCTAssertEqual(Set(r.quietMembers(in: Squad.members).map(\.id)), ["kim", "grace"])
+        XCTAssertEqual(r.invitees(in: SampleSquad.members()).map(\.id), ["jess", "kim", "grace"])
+        XCTAssertEqual(Set(r.quietMembers(in: SampleSquad.members()).map(\.id)), ["kim", "grace"])
         XCTAssertFalse(r.needsAnswer(from: "tyler"), "Not invited, so not their turn")
         XCTAssertTrue(r.needsAnswer(from: "kim"))
     }
 
     func testGroupCanGrowAndPartnersRelink() {
-        var members = Squad.members
+        var members = SampleSquad.members()
         members.append(Member(id: "sam", name: "Sam", initials: Roster.initials(for: "Sam", avoiding: members)))
         Roster.link("kim", "sam", in: &members)
         let byID = Dictionary(uniqueKeysWithValues: members.map { ($0.id, $0) })
@@ -176,6 +176,76 @@ final class GroupTests: XCTestCase {
         XCTAssertNil(after["sam"]?.partnerID, "Old partners are unlinked")
         XCTAssertNil(after["andrew"]?.partnerID)
         XCTAssertEqual(after["tyler"]?.partnerID, "kim")
+    }
+}
+
+final class SquadTests: XCTestCase {
+    func testCodesAreReadableAndNormalize() {
+        var rng = SeededGenerator(seed: 7)
+        let code = InviteCode.generate(using: &rng)
+        XCTAssertEqual(code.count, 6)
+        XCTAssertFalse(code.contains { "01OIL".contains($0) })
+        XCTAssertEqual(InviteCode.normalize("sqd-777"), "SQD777")
+        XCTAssertEqual(InviteCode.normalize("  SQD 777 "), "SQD777")
+        XCTAssertEqual(InviteCode.normalize("isquad://join/SQD777"), "SQD777")
+        XCTAssertNil(InviteCode.normalize("SQD-77"))
+        XCTAssertNil(InviteCode.normalize("SQD-0O1"), "Ambiguous characters are never in a code")
+        XCTAssertEqual(InviteCode.display("SQD777"), "SQD-777")
+        XCTAssertEqual(InviteCode.code(from: InviteCode.url(for: "ABC234")), "ABC234")
+    }
+
+    func testCreateMakesASquadOfOne() {
+        let me = Member(id: "u1", name: "Tyler", partnerID: "someone")
+        let squad = Squad.create(name: "  Book club ", creator: me, code: "ABC234")
+        XCTAssertEqual(squad.name, "Book club")
+        XCTAssertEqual(squad.members.map(\.id), ["u1"])
+        XCTAssertNil(squad.members[0].partnerID)
+        XCTAssertEqual(squad.displayCode, "ABC-234")
+    }
+
+    func testJoiningTakesPlaceholderWithSameName() {
+        var squad = SampleSquad.squad(me: nil)
+        var dinner = HangoutRequest.findDate(title: "Dinner", activity: "Dinner", firstDay: "2026-12-04", lastDay: "2026-12-05",
+                                             parts: [.night], organizerID: "andrew")
+        dinner.inviteeIDs = ["andrew", "kim"]
+        dinner.places = [PlaceOption(name: "Cancun", subtitle: "", address: "", voters: ["andrew"])]
+        dinner.times["andrew"] = [SlotKey(day: "2026-12-04", part: .night)]
+
+        let result = squad.join(as: Member(id: "uuid-a", name: "andrew"))
+        XCTAssertEqual(result, .tookPlaceOf("andrew"))
+        XCTAssertEqual(squad.members.count, 7)
+        XCTAssertEqual(squad.member("tyler")?.partnerID, "uuid-a", "Partner link follows the new ID")
+        XCTAssertEqual(squad.member("uuid-a")?.isPlaceholder, false)
+
+        dinner.replaceMember("andrew", with: "uuid-a")
+        XCTAssertEqual(dinner.organizerID, "uuid-a")
+        XCTAssertEqual(dinner.inviteeIDs, ["uuid-a", "kim"])
+        XCTAssertEqual(dinner.places[0].voters, ["uuid-a"])
+        XCTAssertNotNil(dinner.times["uuid-a"])
+        XCTAssertNil(dinner.times["andrew"])
+
+        XCTAssertEqual(squad.join(as: Member(id: "uuid-a", name: "Andrew")), .alreadyMember)
+    }
+
+    func testNewNameIsAddedAndCanLeave() {
+        var squad = SampleSquad.squad()
+        XCTAssertEqual(squad.join(as: Member(id: "uuid-t", name: "Tyler")), .added, "Tyler already joined, so no placeholder to take")
+        XCTAssertEqual(squad.member("uuid-t")?.initials, "Ty")
+        squad.leave("tyler")
+        XCTAssertNil(squad.member("tyler"))
+        XCTAssertNil(squad.member("andrew")?.partnerID)
+    }
+}
+
+private struct SeededGenerator: RandomNumberGenerator {
+    var state: UInt64
+    init(seed: UInt64) { state = seed }
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
     }
 }
 

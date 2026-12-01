@@ -7,12 +7,26 @@ public struct Member: Codable, Hashable, Identifiable, Sendable {
     public var initials: String
     /// Linked partner. Partners can fill in each other's times.
     public var partnerID: String?
+    /// Added by name before they've joined. The first person to join with the same name takes their place.
+    public var isPlaceholder: Bool
 
-    public init(id: String, name: String, initials: String? = nil, partnerID: String? = nil) {
+    public init(id: String, name: String, initials: String? = nil, partnerID: String? = nil, isPlaceholder: Bool = false) {
         self.id = id
         self.name = name
         self.initials = initials ?? String(name.prefix(1))
         self.partnerID = partnerID
+        self.isPlaceholder = isPlaceholder
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, name, initials, partnerID, isPlaceholder }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        initials = try c.decodeIfPresent(String.self, forKey: .initials) ?? String(name.prefix(1))
+        partnerID = try c.decodeIfPresent(String.self, forKey: .partnerID)
+        isPlaceholder = try c.decodeIfPresent(Bool.self, forKey: .isPlaceholder) ?? false
     }
 }
 
@@ -49,19 +63,4 @@ public enum Roster {
         if !members.contains(where: { $0.initials == one }) { return one }
         return String(name.prefix(2))
     }
-}
-
-public enum Squad {
-    /// The group. Partners: Nick and Jess, Grace and Josh, Tyler and Andrew.
-    public static let members: [Member] = [
-        Member(id: "tyler", name: "Tyler", partnerID: "andrew"),
-        Member(id: "jess", name: "Jess", initials: "Je", partnerID: "nick"),
-        Member(id: "nick", name: "Nick", partnerID: "jess"),
-        Member(id: "kim", name: "Kim"),
-        Member(id: "grace", name: "Grace", partnerID: "josh"),
-        Member(id: "josh", name: "Josh", initials: "Jo", partnerID: "grace"),
-        Member(id: "andrew", name: "Andrew", partnerID: "tyler"),
-    ]
-
-    public static let groupName = "The Squad"
 }

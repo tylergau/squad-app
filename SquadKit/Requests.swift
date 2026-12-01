@@ -87,7 +87,9 @@ public struct HangoutRequest: Codable, Hashable, Identifiable, Sendable {
     public var title: String
     public var activity: String
     public var note: String
-    public let organizerID: String
+    public var organizerID: String
+    /// The squad it belongs to.
+    public var squadID: String = ""
     public var status: RequestStatus = .open
     /// Who it's sent to, organizer included. Empty means the whole group.
     public var inviteeIDs: [String] = []
@@ -285,9 +287,12 @@ public struct ConfirmedPlan: Codable, Hashable, Identifiable, Sendable {
     public var end: Date?
     public var place: PlaceOption?
     public var goingIDs: [String]
+    public var squadID: String
 
-    public init(id: String = UUID().uuidString, title: String, slot: SlotKey, start: Date, end: Date?, place: PlaceOption?, goingIDs: [String]) {
+    public init(id: String = UUID().uuidString, title: String, slot: SlotKey, start: Date, end: Date?, place: PlaceOption?,
+                goingIDs: [String], squadID: String = "") {
         self.id = id
+        self.squadID = squadID
         self.title = title
         self.slot = slot
         self.start = start

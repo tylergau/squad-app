@@ -32,7 +32,7 @@ enum Theme {
     }
 
     static func color(for member: Member) -> Color {
-        switch member.id {
+        switch member.name.lowercased() {
         case "tyler": return accent
         case "jess": return Color(red: 0.69, green: 0.32, blue: 0.87)
         case "nick": return .blue

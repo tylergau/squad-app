@@ -70,7 +70,7 @@ struct NewRequestView: View {
                                 .frame(width: 30, height: 30)
                                 .background(Color.green, in: RoundedRectangle(cornerRadius: 8))
                             VStack(alignment: .leading) {
-                                Text(Squad.groupName).font(.body.weight(.semibold))
+                                Text(store.squadName).font(.body.weight(.semibold))
                                 Text("Everyone · \(store.members.count) people").font(.subheadline).foregroundStyle(.secondary)
                             }
                         }

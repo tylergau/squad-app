@@ -2,29 +2,45 @@ import Foundation
 import SwiftUI
 import SquadKit
 
-/// App state. For now it lives in memory with sample requests, so the app can be tried
-/// before the shared backend is connected. Calendar data never goes in here.
+/// App state. Until the shared server is connected, it's saved on this phone only,
+/// and invite codes only find squads this phone knows about. Calendar data never goes in here.
 @MainActor
 final class SquadStore: ObservableObject {
-    @Published var members: [Member]
-    /// Who is using this phone. Picked in the welcome wizard until sign-in exists.
-    @Published var meID: String {
-        didSet { UserDefaults.standard.set(meID, forKey: "meID") }
-    }
+    /// Who is using this phone. A random ID until Sign in with Apple exists.
+    @Published var meID: String { didSet { save() } }
+    @Published var myName: String { didSet { save() } }
+    @Published var squads: [Squad] { didSet { save() } }
+    @Published var currentSquadID: String? { didSet { save() } }
     let days: DayFormatter
-    @Published var requests: [HangoutRequest]
-    @Published var plans: [ConfirmedPlan]
+    @Published var requests: [HangoutRequest] { didSet { save() } }
+    @Published var plans: [ConfirmedPlan] { didSet { save() } }
     @Published private(set) var nudged: Set<String> = []
+    /// Stand-in for the server's code lookup: squads this phone can find by code.
+    private var directory: [Squad]
+    private let saveURL: URL?
 
-    init(members: [Member], meID: String, requests: [HangoutRequest], plans: [ConfirmedPlan], days: DayFormatter = DayFormatter()) {
-        self.members = members
+    init(meID: String, myName: String, squads: [Squad], currentSquadID: String?, requests: [HangoutRequest],
+         plans: [ConfirmedPlan], directory: [Squad] = [], days: DayFormatter = DayFormatter(), saveURL: URL? = nil) {
         self.meID = meID
+        self.myName = myName
+        self.squads = squads
+        self.currentSquadID = currentSquadID ?? squads.first?.id
         self.requests = requests
         self.plans = plans
+        self.directory = directory
         self.days = days
+        self.saveURL = saveURL
     }
 
-    var me: Member { member(meID) ?? members[0] }
+    // MARK: The current squad
+
+    var squad: Squad? { squads.first { $0.id == currentSquadID } ?? squads.first }
+
+    var squadName: String { squad?.name ?? "iSquad" }
+
+    var members: [Member] { squad?.members ?? [] }
+
+    var me: Member { member(meID) ?? Member(id: meID, name: myName.isEmpty ? "You" : myName) }
 
     var partner: Member? {
         guard let id = me.partnerID, let p = member(id), p.partnerID == me.id else { return nil }
@@ -39,15 +55,26 @@ final class SquadStore: ObservableObject {
 
     func request(_ id: String) -> HangoutRequest? { requests.first { $0.id == id } }
 
-    var needsMyAnswer: [HangoutRequest] { requests.filter { $0.needsAnswer(from: meID) } }
-    var waitingOnOthers: [HangoutRequest] { requests.filter { $0.status == .open && !$0.needsAnswer(from: meID) } }
-    var openRequests: [HangoutRequest] { requests.filter { $0.status == .open } }
-    var upcomingPlans: [ConfirmedPlan] { plans.filter { ($0.end ?? $0.start) >= Date() }.sorted { $0.start < $1.start } }
+    /// Requests in the current squad.
+    private var squadRequests: [HangoutRequest] { requests.filter { $0.squadID == squad?.id } }
+
+    var needsMyAnswer: [HangoutRequest] { squadRequests.filter { $0.needsAnswer(from: meID) } }
+    var waitingOnOthers: [HangoutRequest] { squadRequests.filter { $0.status == .open && !$0.needsAnswer(from: meID) } }
+    var openRequests: [HangoutRequest] { squadRequests.filter { $0.status == .open } }
+    var squadPlans: [ConfirmedPlan] { plans.filter { $0.squadID == squad?.id } }
+    var upcomingPlans: [ConfirmedPlan] { squadPlans.filter { ($0.end ?? $0.start) >= Date() }.sorted { $0.start < $1.start } }
+
+    /// Open requests waiting on me in other squads, for the switcher badge.
+    func waitingCount(in squadID: String) -> Int {
+        requests.filter { $0.squadID == squadID && $0.needsAnswer(from: meID) }.count
+    }
 
     // MARK: Changes
 
     func add(_ request: HangoutRequest) {
-        requests.insert(request, at: 0)
+        var r = request
+        if r.squadID.isEmpty { r.squadID = squad?.id ?? "" }
+        requests.insert(r, at: 0)
     }
 
     func update(_ id: String, _ change: (inout HangoutRequest) -> Void) {
@@ -55,30 +82,142 @@ final class SquadStore: ObservableObject {
         change(&requests[i])
     }
 
-    // MARK: The group
-
-    /// Adds someone new, optionally as an existing member's partner.
-    @discardableResult
-    func addMember(name: String, partnerOf partnerID: String?) -> Member {
-        let trimmed = name.trimmingCharacters(in: .whitespaces)
-        var id = trimmed.lowercased().filter { $0.isLetter || $0.isNumber }
-        if id.isEmpty || member(id) != nil { id += "-" + String(UUID().uuidString.prefix(4)).lowercased() }
-        let new = Member(id: id, name: trimmed, initials: Roster.initials(for: trimmed, avoiding: members))
-        members.append(new)
-        if let partnerID { Roster.link(partnerID, new.id, in: &members) }
-        return new
+    private func updateSquad(_ id: String?, _ change: (inout Squad) -> Void) {
+        guard let i = squads.firstIndex(where: { $0.id == id }) else { return }
+        change(&squads[i])
+        directory.removeAll { $0.id == squads[i].id }
+        directory.append(squads[i])
     }
 
-    /// Sets my partner, or clears it with nil.
-    func setMyPartner(_ partnerID: String?) {
-        if let partnerID {
-            Roster.link(meID, partnerID, in: &members)
-        } else {
-            Roster.unlink(meID, in: &members)
+    // MARK: Profile
+
+    func setMyName(_ name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        myName = trimmed
+        for squad in squads {
+            updateSquad(squad.id) { s in
+                guard let i = s.members.firstIndex(where: { $0.id == meID }) else { return }
+                s.members[i].name = trimmed
+                let others = s.members.filter { $0.id != meID }
+                s.members[i].initials = Roster.initials(for: trimmed, avoiding: others)
+            }
         }
     }
 
+    /// Sets my partner, or clears it with nil. It applies in every squad we're both in.
+    func setMyPartner(_ partnerID: String?) {
+        for squad in squads where squad.contains(meID) {
+            updateSquad(squad.id) { s in
+                if let partnerID, s.contains(partnerID) {
+                    Roster.link(meID, partnerID, in: &s.members)
+                } else {
+                    Roster.unlink(meID, in: &s.members)
+                }
+            }
+        }
+    }
+
+    // MARK: Squads
+
+    func switchTo(_ squadID: String) { currentSquadID = squadID }
+
+    @discardableResult
+    func createSquad(name: String) -> Squad {
+        var code = InviteCode.generate()
+        while directory.contains(where: { $0.code == code }) { code = InviteCode.generate() }
+        let squad = Squad.create(name: name, creator: Member(id: meID, name: myName), code: code)
+        squads.append(squad)
+        directory.append(squad)
+        currentSquadID = squad.id
+        return squad
+    }
+
+    /// Finds a squad by code. With the server, this asks the server.
+    func lookup(code input: String) -> Squad? {
+        guard let code = InviteCode.normalize(input) else { return nil }
+        return squads.first { $0.code == code } ?? directory.first { $0.code == code }
+    }
+
+    enum JoinError: Error { case badCode, notFound }
+
+    /// Joins the squad with this code and switches to it.
+    @discardableResult
+    func joinSquad(code input: String) -> Result<Squad, JoinError> {
+        guard InviteCode.normalize(input) != nil else { return .failure(.badCode) }
+        guard var squad = lookup(code: input) else { return .failure(.notFound) }
+        if squads.contains(where: { $0.id == squad.id }) {
+            currentSquadID = squad.id
+            return .success(squad)
+        }
+        let result = squad.join(as: Member(id: meID, name: myName))
+        if case let .tookPlaceOf(oldID) = result {
+            for i in requests.indices where requests[i].squadID == squad.id {
+                requests[i].replaceMember(oldID, with: meID)
+            }
+        }
+        squads.append(squad)
+        directory.removeAll { $0.id == squad.id }
+        directory.append(squad)
+        currentSquadID = squad.id
+        return .success(squad)
+    }
+
+    func leaveSquad(_ squadID: String) {
+        if let s = squads.first(where: { $0.id == squadID }) {
+            var left = s
+            left.leave(meID)
+            directory.removeAll { $0.id == squadID }
+            directory.append(left)
+        }
+        squads.removeAll { $0.id == squadID }
+        if currentSquadID == squadID { currentSquadID = squads.first?.id }
+    }
+
+    /// Adds someone to the current squad by name, before they've joined.
+    @discardableResult
+    func addMember(name: String, partnerOf partnerID: String?) -> Member? {
+        var added: Member?
+        updateSquad(squad?.id) { added = $0.addPlaceholder(name: name, partnerOf: partnerID) }
+        return added
+    }
+
     func invitees(of request: HangoutRequest) -> [Member] { request.invitees(in: members) }
+
+    // MARK: Saving
+
+    private struct Saved: Codable {
+        var meID: String
+        var myName: String
+        var squads: [Squad]
+        var currentSquadID: String?
+        var requests: [HangoutRequest]
+        var plans: [ConfirmedPlan]
+        var directory: [Squad]
+    }
+
+    private func save() {
+        guard let saveURL else { return }
+        let saved = Saved(meID: meID, myName: myName, squads: squads, currentSquadID: currentSquadID,
+                          requests: requests, plans: plans, directory: directory)
+        if let data = try? JSONEncoder().encode(saved) {
+            try? data.write(to: saveURL, options: .atomic)
+        }
+    }
+
+    static var defaultSaveURL: URL? {
+        guard let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("squads.json")
+    }
+
+    /// What's saved on this phone, or nil the first time.
+    static func loadSaved(days: DayFormatter = DayFormatter()) -> SquadStore? {
+        guard let url = defaultSaveURL, let data = try? Data(contentsOf: url),
+              let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return nil }
+        return SquadStore(meID: saved.meID, myName: saved.myName, squads: saved.squads, currentSquadID: saved.currentSquadID,
+                          requests: saved.requests, plans: saved.plans, directory: saved.directory, days: days, saveURL: url)
+    }
 
     // MARK: Nudges
 
@@ -111,7 +250,7 @@ final class SquadStore: ObservableObject {
         }
         let title = r.type == .now ? (r.activity == "Anything" ? "Hangout" : r.activity) : r.title
         let plan = ConfirmedPlan(title: title, slot: chosenSlot, start: interval?.start ?? Date(), end: interval?.end,
-                                 place: place, goingIDs: Array(Set(going + [meID])))
+                                 place: place, goingIDs: Array(Set(going + [meID])), squadID: r.squadID)
         update(requestID) { $0.status = .locked }
         plans.insert(plan, at: 0)
         return plan
@@ -119,15 +258,38 @@ final class SquadStore: ObservableObject {
 }
 
 extension SquadStore {
-    /// Sample requests, starting from today, so every screen has something to show.
-    static func sample() -> SquadStore {
+    /// Opens the app: what's saved on this phone, or a fresh start.
+    /// Screenshot runs (`-onboarded YES|NO`) always use sample data and never save.
+    static func launch() -> SquadStore {
+        let args = ProcessInfo.processInfo.arguments
+        let screenshotRun = args.contains("-onboarded") || args.contains("-startScreen")
+        if !screenshotRun, let saved = loadSaved() { return saved }
+        let onboarded = UserDefaults.standard.bool(forKey: "onboarded")
+        if onboarded {
+            // Screenshots, or someone who set up the earlier version: they're Tyler in The Squad.
+            return sample(save: !screenshotRun)
+        }
+        // First launch: no squads yet. The sample squad can be joined with its code.
+        let store = sample(save: !screenshotRun)
+        let squad = SampleSquad.squad(me: nil)
+        store.directory = [squad]
+        store.squads = []
+        store.currentSquadID = nil
+        store.meID = UUID().uuidString.lowercased()
+        store.myName = ""
+        return store
+    }
+
+    /// Sample requests in The Squad, starting from today, so every screen has something to show.
+    static func sample(save: Bool = false) -> SquadStore {
         let days = DayFormatter()
         let today = days.dayString(for: Date())
-        let members = Squad.members
+        let squad = SampleSquad.squad(me: "tyler")
 
         var dinner = HangoutRequest.findDate(id: "holiday-dinner", title: "Holiday dinner", activity: "Dinner",
                                              firstDay: days.offset(today, by: 7), lastDay: days.offset(today, by: 13),
                                              parts: PartOfDay.allCases, organizerID: "grace")
+        dinner.squadID = squad.id
         let asked = dinner.askedSlots(using: days)
         for (n, id) in ["jess", "nick", "kim", "grace"].enumerated() {
             let picks = asked.enumerated().filter { pair in
@@ -141,12 +303,15 @@ extension SquadStore {
             PlaceOption(id: "cancun", name: "Cancun", subtitle: "Local favorite", address: "", voters: ["josh"]),
         ]
 
-        let brunch = HangoutRequest.pickPlace(id: "sunday-brunch", title: "Sunday brunch spot", activity: "Brunch", places: [
+        var brunch = HangoutRequest.pickPlace(id: "sunday-brunch", title: "Sunday brunch spot", activity: "Brunch", places: [
             PlaceOption(id: "sunny-side", name: "Sunny Side Cafe", subtitle: "Brunch · $$", address: "60 Oak St", voters: ["grace", "josh", "nick"]),
             PlaceOption(id: "bean-there", name: "Bean There", subtitle: "Coffee · $", address: "4 Main St", voters: ["kim"]),
         ], organizerID: "grace")
+        brunch.squadID = squad.id
 
-        let meID = UserDefaults.standard.string(forKey: "meID") ?? "tyler"
-        return SquadStore(members: members, meID: meID, requests: [dinner, brunch], plans: [], days: days)
+        let store = SquadStore(meID: "tyler", myName: "Tyler", squads: [squad], currentSquadID: squad.id,
+                               requests: [dinner, brunch], plans: [], directory: [squad], days: days,
+                               saveURL: save ? defaultSaveURL : nil)
+        return store
     }
 }
