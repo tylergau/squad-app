@@ -31,7 +31,7 @@ struct GroupSettingsView: View {
                     Picker("Planning for", selection: Binding(get: { store.partner?.id ?? "" },
                                                               set: { store.setMyPartner($0.isEmpty ? nil : $0) })) {
                         Text("Just me").tag("")
-                        ForEach(store.members.filter { $0.id != store.meID && !$0.isPlaceholder }) { Text("Me + \($0.name)").tag($0.id) }
+                        ForEach(store.members.filter { $0.id != store.meID }) { Text("Me + \($0.name)").tag($0.id) }
                     }
                 } header: {
                     Text("Profile")
