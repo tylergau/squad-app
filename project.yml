@@ -35,17 +35,21 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tylergau.squad
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Squad
+        CFBundleDisplayName: iSquad
         UILaunchScreen: {}
+        CFBundleURLTypes:
+          - CFBundleURLName: com.tylergau.squad
+            CFBundleURLSchemes: [isquad]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSCalendarsFullAccessUsageDescription: >-
-          Squad reads your calendar on this iPhone to suggest which mornings,
-          afternoons and nights you're free. Nothing is shared until you tap Share.
+          iSquad reads your calendar on this iPhone to pre-fill which mornings,
+          afternoons and nights you're free. Only the times you send are shared.
         NSCalendarsWriteOnlyAccessUsageDescription: >-
-          Squad adds confirmed hangouts to your calendar.
+          iSquad adds hangouts you lock in to your calendar.
 
   SquadMessages:
     type: app-extension.messages
@@ -59,7 +63,7 @@ targets:
     info:
       path: MessagesExtension/Info.plist
       properties:
-        CFBundleDisplayName: Squad
+        CFBundleDisplayName: iSquad
         NSExtension:
           NSExtensionPointIdentifier: com.apple.message-payload-provider
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).MessagesViewController

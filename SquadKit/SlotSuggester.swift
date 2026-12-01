@@ -44,7 +44,7 @@ public struct SlotSuggester: Sendable {
         for day in dayStrings {
             for part in PartOfDay.allCases {
                 let key = SlotKey(day: day, part: part)
-                guard let slot = days.interval(for: key) else { continue }
+                guard let slot = days.calendarInterval(for: key) else { continue }
                 let busy = coveredDuration(of: slot, by: relevant.filter { $0.availability == .busy })
                 let any = coveredDuration(of: slot, by: relevant)
                 if busy >= threshold {

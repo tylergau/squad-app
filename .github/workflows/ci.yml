@@ -68,17 +68,24 @@ jobs:
           xcrun simctl status_bar "$SIM_UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 || true
           xcrun simctl install "$SIM_UDID" "$APP"
           mkdir -p screenshots
-          for tab in home group me; do
+          shot() {
+            name="$1"; shift
             xcrun simctl terminate "$SIM_UDID" com.tylergau.squad 2>/dev/null || true
-            xcrun simctl launch "$SIM_UDID" com.tylergau.squad -startTab "$tab"
-            sleep 6
-            xcrun simctl io "$SIM_UDID" screenshot "screenshots/$tab.png"
-          done
+            xcrun simctl launch "$SIM_UDID" com.tylergau.squad "$@"
+            sleep 7
+            xcrun simctl io "$SIM_UDID" screenshot "screenshots/$name.png"
+          }
+          shot 01-welcome -onboarded NO
+          shot 02-home -onboarded YES -startScreen home
+          shot 03-find-a-date-new -onboarded YES -startScreen newdate
+          shot 04-pick-your-times -onboarded YES -startScreen pick
+          shot 05-find-a-date -onboarded YES -startScreen date
+          shot 06-pick-a-place -onboarded YES -startScreen place
+          shot 07-anyone-free-new -onboarded YES -startScreen now
+          shot 08-group-settings -onboarded YES -startScreen settings
           xcrun simctl ui "$SIM_UDID" appearance dark
-          xcrun simctl terminate "$SIM_UDID" com.tylergau.squad || true
-          xcrun simctl launch "$SIM_UDID" com.tylergau.squad -startTab group
-          sleep 6
-          xcrun simctl io "$SIM_UDID" screenshot "screenshots/group-dark.png"
+          shot 09-home-dark -onboarded YES -startScreen home
+          shot 10-pick-your-times-dark -onboarded YES -startScreen pick
           ls -la screenshots
 
       - name: Upload screenshots
