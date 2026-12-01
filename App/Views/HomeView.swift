@@ -53,8 +53,8 @@ struct HomeView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showingSettings = true } label: { Image(systemName: "gearshape") }
-                        .accessibilityLabel("Group settings")
+                    Button { showingSettings = true } label: { Image(systemName: "person.crop.circle") }
+                        .accessibilityLabel("Settings")
                 }
             }
             .sheet(isPresented: $showingSettings) { GroupSettingsView() }

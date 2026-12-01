@@ -153,10 +153,10 @@ struct WelcomeView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                Text("Picking someone who's already paired moves them to you. You can change this later in Group settings.")
+                Text("Picking someone who's already paired moves them to you. You can change this later in Settings.")
                     .font(.footnote).foregroundStyle(.secondary)
             } else {
-                Text("You'll answer just for yourself. You can add a partner any time in Group settings.")
+                Text("You'll answer just for yourself. You can add a partner any time in Settings.")
                     .foregroundStyle(.secondary)
             }
         }
