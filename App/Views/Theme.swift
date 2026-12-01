@@ -56,13 +56,13 @@ enum Theme {
     }
 }
 
-/// The 7/7 mark.
+/// The iS mark.
 struct LogoMark: View {
     var size: CGFloat = 28
 
     var body: some View {
-        Text("7/7")
-            .font(.system(size: size * 0.5, weight: .heavy, design: .rounded))
+        Text("iS")
+            .font(.system(size: size * 0.52, weight: .black))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background(Theme.accent, in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
