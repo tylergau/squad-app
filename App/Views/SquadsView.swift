@@ -57,7 +57,9 @@ struct InviteCard: View {
             Text("Invite code").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
             HStack {
                 Text(squad.displayCode)
-                    .font(.system(size: 34, weight: .heavy, design: .monospaced))
+                    .font(.system(size: 26, weight: .heavy, design: .monospaced))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .textSelection(.enabled)
                 Spacer()
                 Button {
@@ -72,7 +74,7 @@ struct InviteCard: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(BigButtonStyle())
-            Text("Friends download iSquad, tap Join with a code, and type this in.")
+            Text("Friends download iSquad, tap Join with a code, and type this in. Capitals matter.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
     }
@@ -141,7 +143,7 @@ struct JoinSquadView: View {
                     if let error {
                         Text(error).foregroundStyle(.red)
                     } else {
-                        Text("Ask anyone in the squad for its six-character code.")
+                        Text("Ask anyone in the squad for its code. Capitals matter.")
                     }
                 }
             }
@@ -167,7 +169,7 @@ struct JoinSquadView: View {
 
     static func message(for error: SquadStore.JoinError) -> String {
         switch error {
-        case .badCode: return "Codes are six letters and numbers, like SQD-777."
+        case .badCode: return "Codes are twelve letters and numbers, like Ab3d-Ef5h-Jk7m. Capitals matter."
         case .notFound: return "No squad with that code yet. Check it with whoever sent it."
         }
     }
@@ -178,13 +180,11 @@ struct CodeField: View {
     @Binding var code: String
 
     var body: some View {
-        TextField("ABC-234", text: $code)
-            .font(.system(size: 28, weight: .bold, design: .monospaced))
-            .textInputAutocapitalization(.characters)
+        TextField("Ab3d-Ef5h-Jk7m", text: $code)
+            .font(.system(size: 22, weight: .bold, design: .monospaced))
+            .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-            .onChange(of: code) { newValue in
-                let upper = newValue.uppercased()
-                if upper != newValue { code = upper }
-            }
+            .keyboardType(.asciiCapable)
+            .minimumScaleFactor(0.6)
     }
 }

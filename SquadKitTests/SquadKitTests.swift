@@ -183,24 +183,25 @@ final class SquadTests: XCTestCase {
     func testCodesAreReadableAndNormalize() {
         var rng = SeededGenerator(seed: 7)
         let code = InviteCode.generate(using: &rng)
-        XCTAssertEqual(code.count, 6)
-        XCTAssertFalse(code.contains { "01OIL".contains($0) })
-        XCTAssertEqual(InviteCode.normalize("sqd-777"), "SQD777")
-        XCTAssertEqual(InviteCode.normalize("  SQD 777 "), "SQD777")
-        XCTAssertEqual(InviteCode.normalize("isquad://join/SQD777"), "SQD777")
-        XCTAssertNil(InviteCode.normalize("SQD-77"))
-        XCTAssertNil(InviteCode.normalize("SQD-0O1"), "Ambiguous characters are never in a code")
-        XCTAssertEqual(InviteCode.display("SQD777"), "SQD-777")
-        XCTAssertEqual(InviteCode.code(from: InviteCode.url(for: "ABC234")), "ABC234")
+        XCTAssertEqual(code.count, 12)
+        XCTAssertFalse(code.contains { "0Oo1Il".contains($0) })
+        XCTAssertEqual(InviteCode.normalize("TheS-quad-7777"), "TheSquad7777")
+        XCTAssertEqual(InviteCode.normalize("  TheS quad 7777 "), "TheSquad7777")
+        XCTAssertEqual(InviteCode.normalize("isquad://join/TheSquad7777"), "TheSquad7777")
+        XCTAssertNotEqual(InviteCode.normalize("thes-quad-7777"), InviteCode.normalize("TheS-quad-7777"), "Case matters")
+        XCTAssertNil(InviteCode.normalize("TheS-quad-777"))
+        XCTAssertNil(InviteCode.normalize("TheS-quad-7710"), "Ambiguous characters are never in a code")
+        XCTAssertEqual(InviteCode.display("TheSquad7777"), "TheS-quad-7777")
+        XCTAssertEqual(InviteCode.code(from: InviteCode.url(for: "Abcd2345Wxyz")), "Abcd2345Wxyz")
     }
 
     func testCreateMakesASquadOfOne() {
         let me = Member(id: "u1", name: "Tyler", partnerID: "someone")
-        let squad = Squad.create(name: "  Book club ", creator: me, code: "ABC234")
+        let squad = Squad.create(name: "  Book club ", creator: me, code: "Abcd2345Wxyz")
         XCTAssertEqual(squad.name, "Book club")
         XCTAssertEqual(squad.members.map(\.id), ["u1"])
         XCTAssertNil(squad.members[0].partnerID)
-        XCTAssertEqual(squad.displayCode, "ABC-234")
+        XCTAssertEqual(squad.displayCode, "Abcd-2345-Wxyz")
     }
 
     func testJoiningTakesPlaceholderWithSameName() {

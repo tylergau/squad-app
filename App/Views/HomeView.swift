@@ -135,7 +135,7 @@ struct HomeView: View {
         case "newdate": composer = .date
         case "settings": showingSettings = true
         case "invite": showingInvite = true
-        case "join": squadSheet = .join("SQD-777")
+        case "join": squadSheet = .join("TheS-quad-7777")
         case "create": squadSheet = .create
         default: break
         }

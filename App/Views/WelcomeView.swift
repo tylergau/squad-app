@@ -187,7 +187,7 @@ struct WelcomeView: View {
                 CodeField(code: $code)
                     .padding(14)
                     .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
-                Text(joinError ?? "Six letters and numbers, like SQD-777.")
+                Text(joinError ?? "Twelve letters and numbers. Capitals matter.")
                     .font(.footnote)
                     .foregroundStyle(joinError == nil ? Color.secondary : Color.red)
             case .keep:

@@ -5,7 +5,7 @@ import Foundation
 public struct Squad: Codable, Hashable, Identifiable, Sendable {
     public let id: String
     public var name: String
-    /// Six characters from `InviteCode.alphabet`, stored without the dash.
+    /// Twelve case-sensitive characters from `InviteCode.alphabet`, stored without dashes.
     public var code: String
     public var members: [Member]
     public let createdBy: String
@@ -83,10 +83,12 @@ public struct Squad: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-/// Short codes people can read out or type. No 0/O, 1/I/L, so nothing is ambiguous.
+/// Invite codes like `Tk7q-Xm2B-r9Hd`: twelve case-sensitive letters and numbers in groups of four.
+/// No 0, O, o, 1, I or l, so nothing is ambiguous.
 public enum InviteCode {
-    public static let alphabet = Array("ABCDEFGHJKMNPQRSTUVWXYZ23456789")
-    public static let length = 6
+    public static let alphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789")
+    public static let length = 12
+    public static let groupSize = 4
 
     public static func generate() -> String {
         var rng = SystemRandomNumberGenerator()
@@ -97,21 +99,29 @@ public enum InviteCode {
         String((0..<length).map { _ in alphabet.randomElement(using: &rng)! })
     }
 
-    /// Turns whatever someone typed or pasted ("sqd-777", "SQD 777", a full invite link) into a code, or nil.
+    /// Turns whatever someone typed or pasted ("TheS-quad-7777", "TheS quad 7777", a full invite link) into a code, or nil.
+    /// Case matters: "thes-quad-7777" is a different code.
     public static func normalize(_ input: String) -> String? {
         var text = input
         if let url = URL(string: input.trimmingCharacters(in: .whitespacesAndNewlines)), let code = code(from: url) {
             text = code
         }
-        let cleaned = text.uppercased().filter { $0.isLetter || $0.isNumber }
+        return clean(text)
+    }
+
+    private static func clean(_ text: String) -> String? {
+        let cleaned = text.filter { $0.isLetter || $0.isNumber }
         guard cleaned.count == length, cleaned.allSatisfy({ alphabet.contains($0) }) else { return nil }
         return String(cleaned)
     }
 
-    /// "SQD777" → "SQD-777".
+    /// "TheSquad7777" → "TheS-quad-7777".
     public static func display(_ code: String) -> String {
         guard code.count == length else { return code }
-        return "\(code.prefix(3))-\(code.suffix(3))"
+        let chars = Array(code)
+        return stride(from: 0, to: length, by: groupSize)
+            .map { String(chars[$0..<min($0 + groupSize, length)]) }
+            .joined(separator: "-")
     }
 
     public static func url(for code: String) -> URL {
@@ -121,10 +131,7 @@ public enum InviteCode {
     /// The code in an `isquad://join/CODE` link.
     public static func code(from url: URL) -> String? {
         guard url.scheme == "isquad", url.host == "join" else { return nil }
-        let raw = url.lastPathComponent
-        let cleaned = raw.uppercased().filter { $0.isLetter || $0.isNumber }
-        guard cleaned.count == length, cleaned.allSatisfy({ alphabet.contains($0) }) else { return nil }
-        return String(cleaned)
+        return clean(url.lastPathComponent)
     }
 }
 
@@ -143,7 +150,7 @@ public extension HangoutRequest {
 
 /// Sample people and a sample squad, for screenshots and trying the app before the server exists.
 public enum SampleSquad {
-    public static let code = "SQD777"
+    public static let code = "TheSquad7777"
     public static let id = "the-squad"
     public static let name = "The Squad"
 

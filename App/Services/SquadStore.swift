@@ -215,8 +215,20 @@ final class SquadStore: ObservableObject {
     static func loadSaved(days: DayFormatter = DayFormatter()) -> SquadStore? {
         guard let url = defaultSaveURL, let data = try? Data(contentsOf: url),
               let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return nil }
-        return SquadStore(meID: saved.meID, myName: saved.myName, squads: saved.squads, currentSquadID: saved.currentSquadID,
-                          requests: saved.requests, plans: saved.plans, directory: saved.directory, days: days, saveURL: url)
+        // Squads saved before codes became twelve characters get a new code.
+        func upgraded(_ squads: [Squad]) -> [Squad] {
+            squads.map { squad in
+                var s = squad
+                if s.code.count != InviteCode.length {
+                    s.code = s.id == SampleSquad.id ? SampleSquad.code : InviteCode.generate()
+                }
+                return s
+            }
+        }
+        let squads = upgraded(saved.squads)
+        let directory = upgraded(saved.directory).map { d in squads.first { $0.id == d.id } ?? d }
+        return SquadStore(meID: saved.meID, myName: saved.myName, squads: squads, currentSquadID: saved.currentSquadID,
+                          requests: saved.requests, plans: saved.plans, directory: directory, days: days, saveURL: url)
     }
 
     // MARK: Nudges
