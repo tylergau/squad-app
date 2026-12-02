@@ -30,12 +30,10 @@ struct NewRequestView: View {
     @State private var sendToEveryone = true
     @State private var recipients: Set<String> = []
 
+    /// The squad's own "What" list, edited in Settings.
     private var activities: [String] {
-        switch kind {
-        case .now: return ["Anything", "Drinks", "Dinner", "Walk", "Games"]
-        case .date: return ["Dinner", "Drinks", "Game night", "Hike", "Weekend trip", "Anything"]
-        case .place: return ["Dinner", "Drinks", "Brunch", "Coffee", "Outdoors"]
-        }
+        let list = store.squad?.activityChoices(includeAnything: kind != .place) ?? ["Anything"]
+        return list
     }
 
     private var navTitle: String {

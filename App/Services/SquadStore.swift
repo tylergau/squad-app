@@ -89,6 +89,11 @@ final class SquadStore: ObservableObject {
         directory.append(squads[i])
     }
 
+    /// Changes the current squad's "What" choices.
+    func setActivities(_ activities: [String]) {
+        updateSquad(squad?.id) { $0.activities = activities }
+    }
+
     // MARK: Profile
 
     func setMyName(_ name: String) {

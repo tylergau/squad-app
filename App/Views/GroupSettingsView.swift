@@ -137,6 +137,26 @@ struct GroupSettingsView: View {
                 }
                 }
 
+                if let squad = store.squad {
+                    Section {
+                        NavigationLink {
+                            ActivitiesEditor()
+                        } label: {
+                            HStack {
+                                Text("Activities")
+                                Spacer()
+                                Text(squad.activities.prefix(3).joined(separator: ", ") + (squad.activities.count > 3 ? "…" : ""))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                    } header: {
+                        Text("What \(squad.name) does")
+                    } footer: {
+                        Text("These are the choices under What when someone in \(squad.name) asks to hang out.")
+                    }
+                }
+
                 Section("Appearance") {
                     Picker("Appearance", selection: $appearance) {
                         ForEach(Appearance.allCases) { Text($0.label).tag($0.rawValue) }
@@ -207,5 +227,58 @@ struct AddMemberView: View {
                 }
             }
         }
+    }
+}
+
+/// Edit the current squad's "What" choices: remove, reorder, add your own.
+struct ActivitiesEditor: View {
+    @EnvironmentObject private var store: SquadStore
+    @State private var items: [String] = []
+    @State private var newItem = ""
+    @State private var loaded = false
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(items, id: \.self) { Text($0) }
+                    .onDelete { items.remove(atOffsets: $0); save() }
+                    .onMove { items.move(fromOffsets: $0, toOffset: $1); save() }
+                HStack {
+                    TextField("Add one, e.g. Pickleball", text: $newItem)
+                        .textInputAutocapitalization(.sentences)
+                        .onSubmit(add)
+                    Button("Add", action: add)
+                        .disabled(newItem.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            } footer: {
+                Text("Swipe left to remove one, or tap Edit to reorder. \"Anything\" is always offered too.")
+            }
+            Section {
+                Button("Reset to the defaults") {
+                    items = Squad.presetActivities
+                    save()
+                }
+            }
+        }
+        .navigationTitle("Activities")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { EditButton() }
+        .onAppear {
+            guard !loaded else { return }
+            loaded = true
+            items = store.squad?.activities ?? Squad.presetActivities
+        }
+    }
+
+    private func add() {
+        let trimmed = newItem.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !items.contains(where: { $0.lowercased() == trimmed.lowercased() }) else { newItem = ""; return }
+        items.append(trimmed)
+        newItem = ""
+        save()
+    }
+
+    private func save() {
+        store.setActivities(items)
     }
 }

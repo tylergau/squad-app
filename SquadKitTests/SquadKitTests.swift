@@ -291,6 +291,21 @@ final class SquadTests: XCTestCase {
         XCTAssertEqual(squad.join(as: Member(id: "uuid-a", name: "Andrew")), .alreadyMember)
     }
 
+    func testActivitiesStartFromPresetsAndCanBeCustomized() {
+        var squad = SampleSquad.squad()
+        XCTAssertEqual(squad.activities, Squad.presetActivities)
+        squad.activities = squad.activities.filter { $0 != "Drinks" } + ["  Pickleball ", "pickleball", "", "Anything"]
+        XCTAssertFalse(squad.activities.contains("Drinks"))
+        XCTAssertEqual(squad.activities.last, "Pickleball", "Trimmed, no duplicates, no blanks, Anything is built in")
+        XCTAssertEqual(squad.activityChoices(includeAnything: true).first, "Anything")
+        XCTAssertEqual(squad.activityChoices(includeAnything: false).first, "Dinner")
+        squad.activities = []
+        XCTAssertEqual(squad.activityChoices(includeAnything: false), ["Anything"])
+
+        let data = try! JSONEncoder().encode(squad)
+        XCTAssertEqual(try! JSONDecoder().decode(Squad.self, from: data).activities, [])
+    }
+
     func testNewNameIsAddedAndCanLeave() {
         var squad = SampleSquad.squad()
         XCTAssertEqual(squad.join(as: Member(id: "uuid-t", name: "Tyler")), .added, "Tyler already joined, so no placeholder to take")

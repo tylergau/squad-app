@@ -9,6 +9,28 @@ public struct Squad: Codable, Hashable, Identifiable, Sendable {
     public var code: String
     public var members: [Member]
     public let createdBy: String
+    // Optional so squads saved before this existed still load.
+    private var activitiesSetting: [String]?
+
+    /// The "What" choices for this squad. Starts as `Squad.presetActivities`; anyone can edit it.
+    public var activities: [String] {
+        get { activitiesSetting ?? Squad.presetActivities }
+        set {
+            var seen = Set<String>()
+            activitiesSetting = newValue
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty && $0.lowercased() != "anything" && seen.insert($0.lowercased()).inserted }
+        }
+    }
+
+    public static let presetActivities = ["Dinner", "Drinks", "Brunch", "Coffee", "Game night", "Walk", "Hike", "Weekend trip"]
+
+    /// Choices shown when asking: "Anything" first, except for a place vote, which needs a kind of place.
+    public func activityChoices(includeAnything: Bool) -> [String] {
+        let list = activities
+        if includeAnything || list.isEmpty { return ["Anything"] + list }
+        return list
+    }
 
     public init(id: String = UUID().uuidString, name: String, code: String, members: [Member], createdBy: String) {
         self.id = id
