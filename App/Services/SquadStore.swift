@@ -89,6 +89,26 @@ final class SquadStore: ObservableObject {
         directory.append(squads[i])
     }
 
+    /// Everyone I share a squad with, once each, for picking a partner.
+    /// My partner in any squad, for Settings. `partner` is only someone in the current squad.
+    var partnerAnywhere: Member? {
+        for s in squads {
+            if let mine = s.member(meID), let id = mine.partnerID, let p = s.member(id), p.partnerID == meID { return p }
+        }
+        return nil
+    }
+
+    var people: [Member] {
+        var seen = Set<String>([meID])
+        return squads.flatMap(\.members).filter { seen.insert($0.id).inserted }
+    }
+
+    func renameSquad(_ name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != squad?.name else { return }
+        updateSquad(squad?.id) { $0.name = trimmed }
+    }
+
     /// Changes the current squad's "What" choices.
     func setActivities(_ activities: [String]) {
         updateSquad(squad?.id) { $0.activities = activities }

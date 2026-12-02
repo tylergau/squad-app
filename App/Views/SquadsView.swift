@@ -18,6 +18,7 @@ enum SquadSheet: Identifiable, Hashable {
 struct SquadSwitcher: View {
     @EnvironmentObject private var store: SquadStore
     @Binding var sheet: SquadSheet?
+    var onSettings: () -> Void = {}
 
     var body: some View {
         Menu {
@@ -33,6 +34,8 @@ struct SquadSwitcher: View {
                     }
                 }
             }
+            Divider()
+            Button(action: onSettings) { Label("\(store.squadName) settings", systemImage: "gearshape") }
             Divider()
             Button { sheet = .create } label: { Label("Create a squad", systemImage: "plus") }
             Button { sheet = .join("") } label: { Label("Join with a code", systemImage: "ticket") }

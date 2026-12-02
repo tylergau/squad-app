@@ -7,6 +7,7 @@ struct HomeView: View {
     @State private var composer: Composer?
     @State private var openedStartScreen = false
     @State private var showingSettings = false
+    @State private var showingSquadSettings = false
     @State private var squadSheet: SquadSheet?
     @State private var showingInvite = false
 
@@ -24,7 +25,7 @@ struct HomeView: View {
                                 Spacer()
                                 LogoMark(size: 34)
                             }
-                            SquadSwitcher(sheet: $squadSheet)
+                            SquadSwitcher(sheet: $squadSheet) { showingSquadSettings = true }
                             HStack {
                                 Text(store.members.count == 1 ? "Just you so far" : "\(store.members.count) people")
                                     .foregroundStyle(.secondary)
@@ -65,6 +66,19 @@ struct HomeView: View {
                             ForEach(store.waitingOnOthers) { RequestRow(request: $0, needsMe: false) }
                         }
                     }
+                    Section {
+                        Button {
+                            showingSquadSettings = true
+                        } label: {
+                            HStack {
+                                Label("\(store.squadName) settings", systemImage: "gearshape.fill")
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                            }
+                        }
+                    } footer: {
+                        Text("Members, invite code and activities")
+                    }
                 }
             }
             .navigationTitle("")
@@ -72,10 +86,11 @@ struct HomeView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showingSettings = true } label: { Image(systemName: "person.crop.circle") }
-                        .accessibilityLabel("Settings")
+                        .accessibilityLabel("My settings")
                 }
             }
-            .sheet(isPresented: $showingSettings) { GroupSettingsView() }
+            .sheet(isPresented: $showingSettings) { PersonalSettingsView() }
+            .sheet(isPresented: $showingSquadSettings) { SquadSettingsView() }
             .sheet(item: $squadSheet) { sheet in
                 switch sheet {
                 case .create: CreateSquadView()
@@ -134,6 +149,7 @@ struct HomeView: View {
         case "now": composer = .now
         case "newdate": composer = .date
         case "settings": showingSettings = true
+        case "squad": showingSquadSettings = true
         case "invite": showingInvite = true
         case "join": squadSheet = .join("TheS-quad-7777")
         case "create": squadSheet = .create

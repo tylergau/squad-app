@@ -3,18 +3,17 @@ import EventKit
 import UserNotifications
 import SquadKit
 
-/// Settings: everything the welcome wizard asks, plus your squads and their members.
-struct GroupSettingsView: View {
+/// Personal settings (top right): you, your partner, your squads, permissions, look.
+struct PersonalSettingsView: View {
     @EnvironmentObject private var store: SquadStore
     @Environment(\.dismiss) private var dismiss
     @AppStorage("appearance") private var appearance = Appearance.system.rawValue
     @AppStorage("onboarded") private var onboarded = true
-    @State private var addingMember = false
     @State private var calendarAllowed = EKEventStore.authorizationStatus(for: .event) == .fullAccess
     @State private var notificationsAllowed: Bool?
     @State private var name = ""
     @State private var squadSheet: SquadSheet?
-    @State private var confirmingLeave = false
+    @State private var leaving: Squad?
     private let calendar = CalendarService()
 
     var body: some View {
@@ -28,10 +27,10 @@ struct GroupSettingsView: View {
                             .textInputAutocapitalization(.words)
                             .onSubmit { store.setMyName(name) }
                     }
-                    Picker("Planning for", selection: Binding(get: { store.partner?.id ?? "" },
+                    Picker("Planning for", selection: Binding(get: { store.partnerAnywhere?.id ?? "" },
                                                               set: { store.setMyPartner($0.isEmpty ? nil : $0) })) {
                         Text("Just me").tag("")
-                        ForEach(store.members.filter { $0.id != store.meID }) { Text("Me + \($0.name)").tag($0.id) }
+                        ForEach(store.people) { Text("Me + \($0.name)").tag($0.id) }
                     }
                 } header: {
                     Text("Profile")
@@ -39,28 +38,32 @@ struct GroupSettingsView: View {
                     Text("Your partner can fill in your times, and you theirs, in every squad you're both in.")
                 }
 
-                Section("Your squads") {
+                Section {
                     ForEach(store.squads) { squad in
                         Button {
                             store.switchTo(squad.id)
                         } label: {
                             HStack {
-                                Text(squad.name).foregroundStyle(.primary)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(squad.name).foregroundStyle(.primary)
+                                    Text("\(squad.members.count) people").font(.subheadline).foregroundStyle(.secondary)
+                                }
                                 Spacer()
                                 if squad.id == store.squad?.id {
                                     Image(systemName: "checkmark").foregroundStyle(Theme.accent)
-                                } else {
-                                    Text("\(squad.members.count)").foregroundStyle(.secondary)
                                 }
                             }
+                        }
+                        .swipeActions {
+                            Button("Leave", role: .destructive) { leaving = squad }
                         }
                     }
                     Button { squadSheet = .create } label: { Label("Create a squad", systemImage: "plus") }
                     Button { squadSheet = .join("") } label: { Label("Join with a code", systemImage: "ticket") }
-                }
-
-                if let squad = store.squad {
-                    Section { InviteCard(squad: squad) } header: { Text("Invite to \(squad.name)") }
+                } header: {
+                    Text("My squads")
+                } footer: {
+                    Text(store.squads.isEmpty ? "You're not in any squads yet." : "Tap one to switch to it. Swipe left to leave.")
                 }
 
                 Section {
@@ -98,65 +101,6 @@ struct GroupSettingsView: View {
                     Text("Calendar only pre-fills your own answers and never leaves your phone. Notifications are only for new requests and one nudge if you haven't answered. If you said no before, change it in iPhone Settings.")
                 }
 
-                if let squad = store.squad {
-                Section {
-                    ForEach(store.members) { member in
-                        HStack(spacing: 12) {
-                            Avatar(member: member, size: 32)
-                            VStack(alignment: .leading) {
-                                Text(member.id == store.meID ? "\(member.name) (you)" : member.name)
-                                let detail = [
-                                    member.partnerID.flatMap { store.member($0) }.map { "Partner: \($0.name)" },
-                                    member.isPlaceholder ? "Hasn't joined yet" : nil,
-                                ].compactMap { $0 }.joined(separator: " · ")
-                                if !detail.isEmpty {
-                                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                    Button {
-                        addingMember = true
-                    } label: {
-                        Label("Add someone by name", systemImage: "person.badge.plus")
-                    }
-                    Button(role: .destructive) {
-                        confirmingLeave = true
-                    } label: {
-                        Text("Leave \(squad.name)")
-                    }
-                } header: {
-                    Text("\(squad.name) · \(store.members.count) people")
-                } footer: {
-                    Text("People you add by name can be planned around right away. When they join with the code using the same name, they take that spot.")
-                }
-                .confirmationDialog("Leave \(squad.name)?", isPresented: $confirmingLeave, titleVisibility: .visible) {
-                    Button("Leave", role: .destructive) { store.leaveSquad(squad.id) }
-                } message: {
-                    Text("You can rejoin later with the code.")
-                }
-                }
-
-                if let squad = store.squad {
-                    Section {
-                        NavigationLink {
-                            ActivitiesEditor()
-                        } label: {
-                            HStack {
-                                Text("Activities")
-                                Spacer()
-                                Text(squad.activities.prefix(3).joined(separator: ", ") + (squad.activities.count > 3 ? "…" : ""))
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                        }
-                    } header: {
-                        Text("What \(squad.name) does")
-                    } footer: {
-                        Text("These are the choices under What when someone in \(squad.name) asks to hang out.")
-                    }
-                }
-
                 Section("Appearance") {
                     Picker("Appearance", selection: $appearance) {
                         ForEach(Appearance.allCases) { Text($0.label).tag($0.rawValue) }
@@ -171,15 +115,20 @@ struct GroupSettingsView: View {
                     }
                 }
             }
-            .navigationTitle("Settings")
+            .navigationTitle("My settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.bold() } }
-            .sheet(isPresented: $addingMember) { AddMemberView() }
             .sheet(item: $squadSheet) { sheet in
                 switch sheet {
                 case .create: CreateSquadView()
                 case let .join(code): JoinSquadView(code: code)
                 }
+            }
+            .confirmationDialog("Leave \(leaving?.name ?? "")?", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }),
+                                titleVisibility: .visible, presenting: leaving) { squad in
+                Button("Leave", role: .destructive) { store.leaveSquad(squad.id) }
+            } message: { _ in
+                Text("You can rejoin later with the code.")
             }
             .onAppear { name = store.myName }
             .onDisappear { store.setMyName(name) }
@@ -187,6 +136,96 @@ struct GroupSettingsView: View {
                 let settings = await UNUserNotificationCenter.current().notificationSettings()
                 notificationsAllowed = settings.authorizationStatus == .authorized
             }
+        }
+    }
+}
+
+/// Squad settings (bottom of Home): name, invite code, members, activities.
+struct SquadSettingsView: View {
+    @EnvironmentObject private var store: SquadStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var addingMember = false
+    @State private var confirmingLeave = false
+    @State private var squadName = ""
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let squad = store.squad {
+                    Section("Name") {
+                        TextField("Squad name", text: $squadName)
+                            .textInputAutocapitalization(.words)
+                            .onSubmit { store.renameSquad(squadName) }
+                    }
+
+                    Section { InviteCard(squad: squad) } header: { Text("Invite people") }
+
+                    Section {
+                        ForEach(store.members) { member in
+                            HStack(spacing: 12) {
+                                Avatar(member: member, size: 32)
+                                VStack(alignment: .leading) {
+                                    Text(member.id == store.meID ? "\(member.name) (you)" : member.name)
+                                    let detail = [
+                                        member.partnerID.flatMap { store.member($0) }.map { "Partner: \($0.name)" },
+                                        member.isPlaceholder ? "Hasn't joined yet" : nil,
+                                    ].compactMap { $0 }.joined(separator: " · ")
+                                    if !detail.isEmpty {
+                                        Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                        Button {
+                            addingMember = true
+                        } label: {
+                            Label("Add someone by name", systemImage: "person.badge.plus")
+                        }
+                    } header: {
+                        Text("Members · \(store.members.count)")
+                    } footer: {
+                        Text("People you add by name can be planned around right away. When they join with the code using the same name, they take that spot.")
+                    }
+
+                    Section {
+                        NavigationLink {
+                            ActivitiesEditor()
+                        } label: {
+                            HStack {
+                                Text("Activities")
+                                Spacer()
+                                Text(squad.activities.prefix(3).joined(separator: ", ") + (squad.activities.count > 3 ? "…" : ""))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                    } header: {
+                        Text("What we do")
+                    } footer: {
+                        Text("The choices under What when someone in \(squad.name) asks to hang out.")
+                    }
+
+                    Section {
+                        Button("Leave \(squad.name)", role: .destructive) { confirmingLeave = true }
+                    }
+                    .confirmationDialog("Leave \(squad.name)?", isPresented: $confirmingLeave, titleVisibility: .visible) {
+                        Button("Leave", role: .destructive) {
+                            store.leaveSquad(squad.id)
+                            dismiss()
+                        }
+                    } message: {
+                        Text("You can rejoin later with the code.")
+                    }
+                } else {
+                    Text("You're not in a squad yet.").foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle(store.squad.map { "\($0.name) settings" } ?? "Squad settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.bold() } }
+            .sheet(isPresented: $addingMember) { AddMemberView() }
+            .onAppear { squadName = store.squadName }
+            .onDisappear { store.renameSquad(squadName) }
         }
     }
 }
