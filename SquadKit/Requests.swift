@@ -76,6 +76,16 @@ public struct PlaceOption: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
+/// How a request handles where to go.
+public enum PlaceMode: String, Codable, CaseIterable, Sendable {
+    /// No place yet.
+    case notYet
+    /// The organizer picked the place.
+    case set
+    /// People vote on places.
+    case vote
+}
+
 public enum RequestStatus: Codable, Hashable, Sendable {
     case open
     case locked
@@ -106,6 +116,24 @@ public struct HangoutRequest: Codable, Hashable, Identifiable, Sendable {
 
     // Place vote, on its own or attached to either of the above.
     public var places: [PlaceOption] = []
+    // Optional so requests saved before these settings existed still load.
+    private var placeModeSetting: PlaceMode?
+    private var suggestionsSetting: Bool?
+
+    /// Set place, vote, or nothing yet. A "Pick a place" request always votes.
+    public var placeMode: PlaceMode {
+        get {
+            if type == .place { return .vote }
+            return placeModeSetting ?? (places.isEmpty ? PlaceMode.notYet : .vote)
+        }
+        set { placeModeSetting = newValue }
+    }
+
+    /// Whether people other than the organizer can add places to the vote.
+    public var allowsPlaceSuggestions: Bool {
+        get { suggestionsSetting ?? true }
+        set { suggestionsSetting = newValue }
+    }
 
     public init(id: String = UUID().uuidString, type: RequestType, title: String, activity: String, note: String = "", organizerID: String) {
         self.id = id
@@ -244,6 +272,19 @@ public struct HangoutRequest: Codable, Hashable, Identifiable, Sendable {
     public mutating func addPlace(_ place: PlaceOption) {
         guard !places.contains(where: { $0.name == place.name && $0.address == place.address }) else { return }
         places.append(place)
+    }
+
+    public func canSuggestPlace(_ memberID: String) -> Bool {
+        status == .open && placeMode == .vote && (allowsPlaceSuggestions || memberID == organizerID)
+    }
+
+    /// Where it's happening: the set place, or the vote's leader.
+    public var chosenPlace: PlaceOption? {
+        switch placeMode {
+        case .notYet: return nil
+        case .set: return places.first
+        case .vote: return topPlace
+        }
     }
 
     /// The place with the most votes, earliest added on ties.

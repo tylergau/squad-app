@@ -201,6 +201,47 @@ final class GroupTests: XCTestCase {
     }
 }
 
+final class PlaceModeTests: XCTestCase {
+    func testSetPlaceVoteAndSuggestions() {
+        var r = HangoutRequest.anyoneFree(when: .tonight, activity: "Drinks", organizerID: "jess")
+        XCTAssertEqual(r.placeMode, .notYet)
+        XCTAssertNil(r.chosenPlace)
+        XCTAssertFalse(r.canSuggestPlace("kim"))
+
+        let cancun = PlaceOption(name: "Cancun", subtitle: "", address: "")
+        let crossroads = PlaceOption(name: "Crossroads", subtitle: "", address: "", voters: ["kim", "nick"])
+        r.places = [cancun]
+        r.placeMode = .set
+        XCTAssertEqual(r.chosenPlace?.name, "Cancun")
+        XCTAssertFalse(r.canSuggestPlace("jess"), "A set place isn't voted on")
+
+        r.places = [cancun, crossroads]
+        r.placeMode = .vote
+        XCTAssertEqual(r.chosenPlace?.name, "Crossroads")
+        XCTAssertTrue(r.canSuggestPlace("kim"))
+        r.allowsPlaceSuggestions = false
+        XCTAssertFalse(r.canSuggestPlace("kim"), "Only the listed options")
+        XCTAssertTrue(r.canSuggestPlace("jess"), "The organizer can still add")
+    }
+
+    func testOlderSavedRequestsStillLoad() throws {
+        var r = HangoutRequest.anyoneFree(when: .tonight, activity: "Drinks", organizerID: "jess")
+        r.places = [PlaceOption(name: "Cancun", subtitle: "", address: "")]
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(r)) as! [String: Any]
+        json.removeValue(forKey: "placeModeSetting")
+        json.removeValue(forKey: "suggestionsSetting")
+        let old = try JSONDecoder().decode(HangoutRequest.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertEqual(old.placeMode, .vote, "Older requests with places were votes")
+        XCTAssertTrue(old.allowsPlaceSuggestions)
+    }
+
+    func testPickAPlaceAlwaysVotes() {
+        var r = HangoutRequest.pickPlace(title: "Brunch", activity: "Brunch", places: [], organizerID: "grace")
+        r.placeMode = .set
+        XCTAssertEqual(r.placeMode, .vote)
+    }
+}
+
 final class SquadTests: XCTestCase {
     func testCodesAreReadableAndNormalize() {
         var rng = SeededGenerator(seed: 7)

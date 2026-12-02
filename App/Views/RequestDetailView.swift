@@ -20,8 +20,10 @@ struct RequestDetailView: View {
                     case .date: dateSections(request)
                     case .place: EmptyView()
                     }
-                    if request.type == .place || !request.places.isEmpty {
-                        placeVoteSection(request)
+                    switch request.placeMode {
+                    case .vote: placeVoteSection(request)
+                    case .set: setPlaceSection(request)
+                    case .notYet: EmptyView()
                     }
                     nudgeSection(request)
                     lockSection(request)
@@ -207,7 +209,7 @@ struct RequestDetailView: View {
                     }
                 }
             }
-            if r.status == .open {
+            if r.canSuggestPlace(store.meID) {
                 Button {
                     showingPlaceSearch = true
                 } label: {
@@ -215,7 +217,17 @@ struct RequestDetailView: View {
                 }
             }
         } header: {
-            Text(r.type == .place ? "Places · tap every place you'd go" : "Where?")
+            Text(r.type == .place ? "Places · tap every place you'd go" : "Where? · vote")
+        } footer: {
+            if r.status == .open && !r.allowsPlaceSuggestions {
+                Text(r.organizerID == store.meID ? "Only you can add places." : "Choose from these places.")
+            }
+        }
+    }
+
+    private func setPlaceSection(_ r: HangoutRequest) -> some View {
+        Section("Where") {
+            ForEach(r.places.prefix(1)) { PlaceLabel(place: $0) }
         }
     }
 
@@ -252,13 +264,13 @@ struct RequestDetailView: View {
                 switch r.type {
                 case .now: return r.when.map { "It's on: lock in \(store.whenLabel($0))" }
                 case .date: return slot.map { "Lock in \(store.slotLabel($0))" }
-                case .place: return r.topPlace.map { "Go with \($0.name)" }
+                case .place: return r.chosenPlace.map { "Go with \($0.name)" }
                 }
             }()
             if let label {
                 Section {
                     Button(label) {
-                        lockedPlan = store.lock(requestID, slot: slot, place: r.topPlace)
+                        lockedPlan = store.lock(requestID, slot: slot, place: r.chosenPlace)
                     }
                     .buttonStyle(BigButtonStyle(tint: Theme.color(for: r.type)))
                     .disabled(!r.canLock(by: store.meID))

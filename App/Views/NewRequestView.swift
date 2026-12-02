@@ -25,6 +25,8 @@ struct NewRequestView: View {
     @State private var title = ""
     @State private var places: [PlaceOption] = []
     @State private var showingPlaceSearch = false
+    @State private var placeMode: PlaceMode = .notYet
+    @State private var allowSuggestions = true
     @State private var sendToEveryone = true
     @State private var recipients: Set<String> = []
 
@@ -46,10 +48,14 @@ struct NewRequestView: View {
 
     private var canSend: Bool {
         if !sendToEveryone && recipients.isEmpty { return false }
+        switch effectivePlaceMode {
+        case .notYet: break
+        case .set: if places.count != 1 { return false }
+        case .vote: if places.count < 2 { return false }
+        }
         switch kind {
-        case .now: return true
+        case .now, .place: return true
         case .date: return !parts.isEmpty && store.days.dayString(for: lastDate) >= store.days.dayString(for: firstDate)
-        case .place: return places.count >= 2
         }
     }
 
@@ -187,21 +193,55 @@ struct NewRequestView: View {
         }
     }
 
+    /// "Pick a place" is always a vote; the others choose.
+    private var effectivePlaceMode: PlaceMode { kind == .place ? .vote : placeMode }
+
     @ViewBuilder private var placeSection: some View {
+        let mode = effectivePlaceMode
         Section {
-            ForEach(places) { place in
-                PlaceLabel(place: place)
+            if kind != .place {
+                Picker("Where", selection: $placeMode) {
+                    Text("Not yet").tag(PlaceMode.notYet)
+                    Text("Set it").tag(PlaceMode.set)
+                    Text("Vote").tag(PlaceMode.vote)
+                }
+                .pickerStyle(.segmented)
             }
-            .onDelete { places.remove(atOffsets: $0) }
-            Button {
-                showingPlaceSearch = true
-            } label: {
-                Label(places.isEmpty ? "Add places to vote on" : "Add another place", systemImage: "plus")
+            if mode != .notYet {
+                ForEach(places) { place in
+                    PlaceLabel(place: place)
+                }
+                .onDelete { places.remove(atOffsets: $0) }
+                Button {
+                    showingPlaceSearch = true
+                } label: {
+                    if mode == .set {
+                        Label(places.isEmpty ? "Choose the place" : "Change the place", systemImage: places.isEmpty ? "plus" : "arrow.triangle.2.circlepath")
+                    } else {
+                        Label(places.isEmpty ? "Add places to vote on" : "Add another place", systemImage: "plus")
+                    }
+                }
+                if mode == .vote {
+                    Toggle("Others can suggest places", isOn: $allowSuggestions)
+                }
             }
         } header: {
-            Text(kind == .place ? "Places · pick at least 2" : "Where · optional place vote")
+            Text(kind == .place ? "Places · pick at least 2" : "Where")
         } footer: {
-            if kind == .place { Text("Anyone in the group can add more places once it's sent.") }
+            switch mode {
+            case .notYet: Text("Skip it for now, set one place, or let people vote.")
+            case .set: Text("Everyone sees where it is. No vote.")
+            case .vote: Text(allowSuggestions
+                             ? "Pick at least 2. Anyone invited can add more places once it's sent."
+                             : "Pick at least 2. People choose only from these.")
+            }
+        }
+        .onChange(of: places) { newValue in
+            // Setting the place means one place: the latest pick replaces the last.
+            if effectivePlaceMode == .set, newValue.count > 1, let last = newValue.last { places = [last] }
+        }
+        .onChange(of: placeMode) { newValue in
+            if newValue == .set, places.count > 1 { places = [places[0]] }
         }
     }
 
@@ -259,7 +299,9 @@ struct NewRequestView: View {
             let name = title.trimmingCharacters(in: .whitespaces)
             request = .pickPlace(title: name.isEmpty ? "Where should we go?" : name, activity: activity, places: [], organizerID: store.meID)
         }
-        request.places = places
+        request.places = effectivePlaceMode == .notYet ? [] : places
+        request.placeMode = effectivePlaceMode
+        request.allowsPlaceSuggestions = allowSuggestions
         if !sendToEveryone {
             request.inviteeIDs = store.members.map(\.id).filter { recipients.contains($0) || $0 == store.meID }
         }
