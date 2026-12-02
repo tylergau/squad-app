@@ -135,10 +135,12 @@ final class RequestTests: XCTestCase {
 
     func testAnyoneFreeAnswersAndNudges() {
         var r = HangoutRequest.anyoneFree(when: .tonight, activity: "Drinks", organizerID: "tyler")
+        XCTAssertEqual(r.nowAnswers["tyler"], .yes, "Whoever asks is in")
+        XCTAssertFalse(r.needsAnswer(from: "tyler"))
         r.answer(.yes, as: "grace")
         r.answer(.maybe, as: "kim")
         r.answer(.yes, as: "kim")
-        XCTAssertEqual(r.members(answering: .yes, in: members).map(\.id), ["kim", "grace"])
+        XCTAssertEqual(r.members(answering: .yes, in: members).map(\.id), ["tyler", "kim", "grace"])
         XCTAssertEqual(r.quietMembers(in: members).count, 4)
         r.status = .locked
         XCTAssertTrue(r.quietMembers(in: members).isEmpty, "No nudges once it's locked in")

@@ -147,6 +147,8 @@ public struct HangoutRequest: Codable, Hashable, Identifiable, Sendable {
     public static func anyoneFree(id: String = UUID().uuidString, when: NowWhen, activity: String, note: String = "", organizerID: String) -> HangoutRequest {
         var r = HangoutRequest(id: id, type: .now, title: "Anyone free?", activity: activity, note: note, organizerID: organizerID)
         r.when = when
+        // Whoever asks is in; they can change it like anyone else.
+        r.nowAnswers[organizerID] = .yes
         return r
     }
 

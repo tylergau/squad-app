@@ -35,7 +35,12 @@ final class MessagesViewController: MSMessagesAppViewController {
             })
         } else {
             root = AnyView(ComposeView(
-                onAsk: { [weak self] payload in self?.post(payload, in: conversation, replacing: nil) },
+                onAsk: { [weak self] payload in
+                    // Whoever asks is in.
+                    var asked = payload
+                    if asked.type == .now { asked.answers[me] = .yes }
+                    self?.post(asked, in: conversation, replacing: nil)
+                },
                 onOpenApp: { [weak self] path in self?.openApp(path) }
             ))
         }
