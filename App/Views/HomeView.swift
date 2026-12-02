@@ -227,7 +227,7 @@ struct PlanRow: View {
             .background(Theme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(plan.title).font(.body.weight(.semibold))
-                Text([plan.start.formatted(date: .omitted, time: .shortened), plan.place?.name].compactMap { $0 }.joined(separator: " · "))
+                Text([plan.slot.part == .anyTime ? "Any time" : plan.start.formatted(date: .omitted, time: .shortened), plan.place?.name].compactMap { $0 }.joined(separator: " · "))
                     .font(.subheadline).foregroundStyle(.secondary)
             }
         }

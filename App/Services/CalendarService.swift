@@ -66,6 +66,7 @@ struct AddToCalendarSheet: UIViewControllerRepresentable {
         event.title = plan.title
         event.startDate = plan.start
         event.endDate = plan.end ?? plan.start.addingTimeInterval(2 * 3600)
+        event.isAllDay = plan.slot.part == .anyTime
         if let place = plan.place {
             event.location = place.address.isEmpty ? place.name : "\(place.name), \(place.address)"
             event.url = place.mapsURL

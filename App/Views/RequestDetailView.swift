@@ -283,12 +283,12 @@ struct HeatGrid: View {
         Grid(horizontalSpacing: 6, verticalSpacing: 6) {
             GridRow {
                 Text("")
-                ForEach(PartOfDay.allCases) { Text($0.label).font(.caption).foregroundStyle(.secondary) }
+                ForEach(request.parts) { Text($0.label).font(.caption).foregroundStyle(.secondary) }
             }
             ForEach(request.days(using: store.days), id: \.self) { day in
                 GridRow {
                     Text(store.dayLabel(day)).font(.caption).gridColumnAlignment(.leading)
-                    ForEach(PartOfDay.allCases) { part in
+                    ForEach(request.parts) { part in
                         let slot = SlotKey(day: day, part: part)
                         if request.parts.contains(part) {
                             let n = request.freeCount(at: slot)
@@ -330,7 +330,7 @@ struct LockedView: View {
                         Image(systemName: "checkmark.circle.fill").font(.system(size: 56)).foregroundStyle(.green)
                         Text("It's on").font(.largeTitle.bold())
                         Text(plan.title).font(.headline)
-                        Text([store.slotLabel(plan.slot), plan.start.formatted(date: .omitted, time: .shortened), plan.place?.name]
+                        Text([store.slotLabel(plan.slot), plan.slot.part == .anyTime ? nil : plan.start.formatted(date: .omitted, time: .shortened), plan.place?.name]
                             .compactMap { $0 }.joined(separator: " · "))
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)

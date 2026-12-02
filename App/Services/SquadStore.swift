@@ -300,7 +300,7 @@ extension SquadStore {
 
         var dinner = HangoutRequest.findDate(id: "holiday-dinner", title: "Holiday dinner", activity: "Dinner",
                                              firstDay: days.offset(today, by: 7), lastDay: days.offset(today, by: 13),
-                                             parts: PartOfDay.allCases, organizerID: "grace")
+                                             parts: PartOfDay.specific, organizerID: "grace")
         dinner.squadID = squad.id
         let asked = dinner.askedSlots(using: days)
         for (n, id) in ["jess", "nick", "kim", "grace"].enumerated() {

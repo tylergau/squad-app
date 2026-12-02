@@ -28,6 +28,7 @@ enum Theme {
         case .morning: return "sunrise.fill"
         case .afternoon: return "sun.max.fill"
         case .night: return "moon.fill"
+        case .anyTime: return "clock.fill"
         }
     }
 

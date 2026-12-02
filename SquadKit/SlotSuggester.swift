@@ -42,7 +42,7 @@ public struct SlotSuggester: Sendable {
         let relevant = events.filter { $0.availability != .free && (includeAllDay || !$0.isAllDay) }
         var result: [SlotKey: SlotStatus] = [:]
         for day in dayStrings {
-            for part in PartOfDay.allCases {
+            for part in PartOfDay.specific {
                 let key = SlotKey(day: day, part: part)
                 guard let slot = days.calendarInterval(for: key) else { continue }
                 let busy = coveredDuration(of: slot, by: relevant.filter { $0.availability == .busy })
@@ -54,6 +54,12 @@ public struct SlotSuggester: Sendable {
                 } else {
                     result[key] = .free
                 }
+            }
+            // Any time: free only if the whole day is free, busy only if all of it is.
+            let parts = PartOfDay.specific.compactMap { result[SlotKey(day: day, part: $0)] }
+            if !parts.isEmpty {
+                let any: SlotStatus = parts.allSatisfy { $0 == .free } ? .free : (parts.allSatisfy { $0 == .busy } ? .busy : .maybe)
+                result[SlotKey(day: day, part: .anyTime)] = any
             }
         }
         return result

@@ -195,18 +195,35 @@ public struct HangoutRequest: Codable, Hashable, Identifiable, Sendable {
         times[memberID] = slots.intersection(asked)
     }
 
+    /// Someone who picked Any time on a day is free for every part of that day too.
+    public static func isFree(_ picked: Set<SlotKey>, at slot: SlotKey) -> Bool {
+        picked.contains(slot) || (slot.part != .anyTime && picked.contains(SlotKey(day: slot.day, part: .anyTime)))
+    }
+
     public func freeCount(at slot: SlotKey) -> Int {
-        times.values.filter { $0.contains(slot) }.count
+        times.values.filter { Self.isFree($0, at: slot) }.count
     }
 
     public func whoIsFree(at slot: SlotKey, in members: [Member]) -> [Member] {
-        members.filter { times[$0.id]?.contains(slot) == true }
+        members.filter { member in
+            guard let picked = times[member.id] else { return false }
+            return Self.isFree(picked, at: slot)
+        }
     }
 
     /// The best slots so far: most people free, earliest first on ties.
     public func bestSlots(limit: Int = 3) -> [SlotKey] {
+        var candidates = Set<SlotKey>()
+        for slots in times.values {
+            for slot in slots {
+                candidates.insert(slot)
+                if slot.part == .anyTime {
+                    for part in parts where part != .anyTime { candidates.insert(SlotKey(day: slot.day, part: part)) }
+                }
+            }
+        }
         var counts: [SlotKey: Int] = [:]
-        for slots in times.values { for slot in slots { counts[slot, default: 0] += 1 } }
+        for slot in candidates { counts[slot] = freeCount(at: slot) }
         return counts.keys
             .sorted { a, b in counts[a]! != counts[b]! ? counts[a]! > counts[b]! : a < b }
             .prefix(limit)
@@ -265,6 +282,14 @@ public enum QuickFill: CaseIterable, Sendable {
         case .weekends: return Set(asked.filter { formatter.isWeekend($0.day) })
         case .all: return Set(asked)
         case .clear: return []
+        }
+    }
+
+    /// Hides fills that would pick nothing, like Every night when nights weren't asked about.
+    public func applies(to request: HangoutRequest) -> Bool {
+        switch self {
+        case .everyNight: return request.parts.contains(.night)
+        default: return true
         }
     }
 }

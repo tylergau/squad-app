@@ -1,10 +1,14 @@
 import Foundation
 
-/// The three parts of a day people pick from.
+/// The parts of a day people pick from. "Any time" means the whole day works.
 public enum PartOfDay: Int, CaseIterable, Codable, Identifiable, Sendable {
     case morning = 0
     case afternoon = 1
     case night = 2
+    case anyTime = 3
+
+    /// Morning, afternoon and night, without Any time.
+    public static let specific: [PartOfDay] = [.morning, .afternoon, .night]
 
     public var id: Int { rawValue }
 
@@ -13,6 +17,7 @@ public enum PartOfDay: Int, CaseIterable, Codable, Identifiable, Sendable {
         case .morning: return "Morning"
         case .afternoon: return "Afternoon"
         case .night: return "Night"
+        case .anyTime: return "Any time"
         }
     }
 
@@ -22,6 +27,7 @@ public enum PartOfDay: Int, CaseIterable, Codable, Identifiable, Sendable {
         case .morning: return (8, 12)
         case .afternoon: return (12, 17)
         case .night: return (17, 24)
+        case .anyTime: return (8, 24)
         }
     }
 
@@ -31,6 +37,8 @@ public enum PartOfDay: Int, CaseIterable, Codable, Identifiable, Sendable {
         case .morning: return (10, 12)
         case .afternoon: return (14, 17)
         case .night: return (19, 22)
+        // A whole-day plan; Add to Calendar makes it an all-day event.
+        case .anyTime: return (0, 24)
         }
     }
 }

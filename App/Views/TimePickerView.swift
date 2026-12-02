@@ -35,7 +35,7 @@ struct TimePickerView: View {
 
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 8) {
-                                    ForEach(QuickFill.allCases, id: \.self) { fill in
+                                    ForEach(QuickFill.allCases.filter { $0.applies(to: r) }, id: \.self) { fill in
                                         Button(fill.label) { picked = fill.slots(for: r, using: store.days) }
                                             .buttonStyle(ChipStyle(isOn: false))
                                     }
@@ -99,7 +99,7 @@ struct TimePickerView: View {
             }
             .buttonStyle(.plain)
 
-            ForEach(PartOfDay.allCases) { part in
+            ForEach(r.parts) { part in
                 let slot = SlotKey(day: day, part: part)
                 if r.parts.contains(part) {
                     let isOn = picked.contains(slot)

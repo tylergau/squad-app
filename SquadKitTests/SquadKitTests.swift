@@ -16,8 +16,30 @@ final class SlotSuggesterTests: XCTestCase {
 
     func testEmptyCalendarIsAllFree() {
         let result = SlotSuggester(days: days).suggestions(for: [], dayStrings: ["2026-12-04"])
-        XCTAssertEqual(result.count, 3)
+        XCTAssertEqual(result.count, 4)
         XCTAssertTrue(result.values.allSatisfy { $0 == .free })
+    }
+
+    func testAnyTimeIsFreeOnlyWhenTheWholeDayIs() {
+        let events = [CalendarInterval(start: at("2026-12-04", 19), end: at("2026-12-04", 21), availability: .busy)]
+        let result = SlotSuggester(days: days).suggestions(for: events, dayStrings: ["2026-12-04", "2026-12-05"])
+        XCTAssertEqual(result[SlotKey(day: "2026-12-04", part: .anyTime)], .maybe)
+        XCTAssertEqual(result[SlotKey(day: "2026-12-05", part: .anyTime)], .free)
+    }
+
+    func testAnyTimeCountsForEveryPartOfThatDay() {
+        var r = HangoutRequest.findDate(title: "Dinner", activity: "Dinner", firstDay: "2026-12-04", lastDay: "2026-12-05",
+                                        parts: [.night, .anyTime], organizerID: "grace")
+        r.setTimes([SlotKey(day: "2026-12-04", part: .anyTime)], for: "kim", using: days)
+        r.setTimes([SlotKey(day: "2026-12-04", part: .night)], for: "jess", using: days)
+        let night = SlotKey(day: "2026-12-04", part: .night)
+        XCTAssertEqual(r.freeCount(at: night), 2, "Kim's Any time covers the night")
+        XCTAssertEqual(r.freeCount(at: SlotKey(day: "2026-12-04", part: .anyTime)), 1, "Jess is only free at night")
+        XCTAssertEqual(r.bestSlots().first, night)
+        XCTAssertEqual(Set(r.whoIsFree(at: night, in: SampleSquad.members()).map(\.id)), ["kim", "jess"])
+        XCTAssertTrue(QuickFill.everyNight.applies(to: r))
+        r.parts = [.anyTime]
+        XCTAssertFalse(QuickFill.everyNight.applies(to: r))
     }
 
     func testBusyHourMakesSlotBusy() {
