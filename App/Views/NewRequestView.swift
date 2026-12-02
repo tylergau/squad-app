@@ -201,9 +201,9 @@ struct NewRequestView: View {
         Section {
             if kind != .place {
                 Picker("Where", selection: $placeMode) {
-                    Text("Not yet").tag(PlaceMode.notYet)
-                    Text("Set it").tag(PlaceMode.set)
-                    Text("Vote").tag(PlaceMode.vote)
+                    Text("Not Sure").tag(PlaceMode.notYet)
+                    Text("Here!").tag(PlaceMode.set)
+                    Text("Let's Vote").tag(PlaceMode.vote)
                 }
                 .pickerStyle(.segmented)
             }
