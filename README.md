@@ -28,6 +28,8 @@ mkdir -p ~/.isquad/bin && cd ~/.isquad && V=$(curl -sI https://github.com/cli/cl
 
 After that, plug in and unlock the phone and run `isquad`. It downloads the latest code, generates the project, signs it with your team, builds, installs and opens the app. See `scripts/isquad.sh`.
 
+The double-clickable **Install iSquad** app is built from `scripts/install-isquad-launcher.applescript` with `osacompile`; it closes its Terminal window when the install works.
+
 ## Privacy rules
 
 - Calendar events are read only on the phone, to pre-fill your own answer. Only the times you send are shared.
