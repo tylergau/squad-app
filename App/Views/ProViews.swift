@@ -113,13 +113,12 @@ struct ProPaywallView: View {
             Text("Testing build")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
-            if pro.isTestUnlocked {
-                Button("Turn off test unlock") { pro.setTestUnlock(false) }
-                    .font(.footnote)
-            } else {
+            if !pro.isPro {
                 Button("Unlock for testing") { pro.setTestUnlock(true) }
                     .font(.footnote)
             }
+            Button("Reset Pro", role: .destructive) { pro.resetForTesting() }
+                .font(.footnote)
         }
     }
     #endif

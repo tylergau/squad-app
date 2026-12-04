@@ -90,6 +90,22 @@ struct PersonalSettingsView: View {
                     if let notice = pro.notice {
                         Text(notice).font(.footnote).foregroundStyle(.secondary)
                     }
+                    #if DEBUG
+                    // Testing builds only (what the isquad installer and Xcode make): switch between free and Pro.
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(pro.isPro ? "Testing build · Pro is on" : "Testing build · free user")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        HStack(spacing: 16) {
+                            if !pro.isPro {
+                                Button("Unlock Pro") { pro.setTestUnlock(true) }
+                            }
+                            Button("Reset Pro", role: .destructive) { pro.resetForTesting() }
+                        }
+                        .font(.footnote)
+                        .buttonStyle(.borderless)
+                    }
+                    #endif
                 } header: {
                     HStack(spacing: 6) { Text("iSquad Pro"); if !pro.isPro { ProBadge() } }
                 } footer: {

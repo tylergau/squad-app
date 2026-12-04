@@ -135,6 +135,16 @@ final class ProStore: ObservableObject {
     }
 
     var isTestUnlocked: Bool { defaults.bool(forKey: Self.testKey) }
+
+    /// Debug builds only: back to a free user. Clears the test unlock and the cached Pro state.
+    /// A real (sandbox or StoreKit-file) purchase still counts until it's refunded.
+    func resetForTesting() {
+        defaults.removeObject(forKey: Self.testKey)
+        defaults.removeObject(forKey: Self.cacheKey)
+        isPro = false
+        notice = nil
+        Task { await refresh() }
+    }
     #endif
 
     private func set(_ value: Bool) {

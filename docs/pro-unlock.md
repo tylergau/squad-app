@@ -27,7 +27,7 @@ Only the person creating or joining needs Pro. Someone with Pro can invite free 
 ## Trying it before App Store Connect is ready
 
 - **From Xcode on the Mac:** the Squad scheme uses `StoreKit/iSquad.storekit`, a $2.99 test product. Press Cmd-R and buy; nothing is charged. Debug › StoreKit › Manage Transactions lets you refund or delete the purchase to try again.
-- **On your phone with `isquad`:** that install doesn't use the StoreKit file, and the real product doesn't exist yet, so the Pro sheet says purchases aren't available. Debug builds (what `isquad` makes) show **Unlock for testing** at the bottom of the Pro sheet, and **Turn off test unlock** to go back. TestFlight and App Store builds never show it.
+- **On your phone with `isquad`:** that install doesn't use the StoreKit file, and the real product doesn't exist yet, so the Pro sheet says purchases aren't available. Debug builds (what `isquad` and Xcode make) show **Unlock for testing** and **Reset Pro** at the bottom of the Pro sheet, and **Unlock Pro** and **Reset Pro** in My settings › iSquad Pro. Reset Pro goes back to a free user. A purchase made with the StoreKit test file or a sandbox account still counts until you refund or delete it (Xcode: Debug › StoreKit › Manage Transactions). TestFlight and App Store builds never show these buttons.
 
 ## App Store Connect setup (needs the paid Apple Developer account)
 
