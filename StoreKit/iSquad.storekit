@@ -1,0 +1,38 @@
+{
+  "identifier" : "5D2A9C4F",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "2.99",
+      "familyShareable" : true,
+      "internalID" : "6750000001",
+      "localizations" : [
+        {
+          "description" : "Be in as many squads as you like.",
+          "displayName" : "iSquad Pro",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.tylergau.squad.pro",
+      "referenceName" : "iSquad Pro",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

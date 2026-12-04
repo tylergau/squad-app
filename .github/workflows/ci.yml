@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Pick an iPhone simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          ios = sorted((r for r in data if "iOS" in r), reverse=True)
+          for runtime in ios:
+              for d in data[runtime]:
+                  if d["name"].startswith("iPhone") and d.get("isAvailable", True):
+                      print(d["udid"]); sys.exit(0)
+          sys.exit("No iPhone simulator found")
+          ')
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl list devices available | grep "$UDID"
+
+      - name: Build and run tests
+        run: |
+          set +e
+          xcodebuild test \
+            -project Squad.xcodeproj \
+            -scheme Squad \
+            -destination "id=$SIM_UDID" \
+            -resultBundlePath TestResults.xcresult \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            > xcodebuild.log 2>&1
+          status=$?
+          grep -E "error:|Test Case|Executed|\*\* (BUILD|TEST)" xcodebuild.log | tail -300
+          exit $status
+
+      - name: Take screenshots in the simulator
+        run: |
+          APP=$(find build/Build/Products -maxdepth 2 -name 'Squad.app' -path '*iphonesimulator*' | head -1)
+          echo "App: $APP"
+          xcrun simctl boot "$SIM_UDID" 2>/dev/null || true
+          xcrun simctl bootstatus "$SIM_UDID" -b
+          xcrun simctl status_bar "$SIM_UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 || true
+          xcrun simctl install "$SIM_UDID" "$APP"
+          mkdir -p screenshots
+          shot() {
+            name="$1"; shift
+            xcrun simctl terminate "$SIM_UDID" com.tylergau.squad 2>/dev/null || true
+            xcrun simctl launch "$SIM_UDID" com.tylergau.squad "$@"
+            sleep 7
+            xcrun simctl io "$SIM_UDID" screenshot "screenshots/$name.png"
+          }
+          shot 01-welcome -onboarded NO
+          shot 02-home -onboarded YES -startScreen home
+          shot 03-find-a-date-new -onboarded YES -startScreen newdate
+          shot 04-pick-your-times -onboarded YES -startScreen pick
+          shot 05-find-a-date -onboarded YES -startScreen date
+          shot 06-pick-a-place -onboarded YES -startScreen place
+          shot 07-anyone-free-new -onboarded YES -startScreen now
+          shot 08-group-settings -onboarded YES -startScreen settings
+          shot 11-welcome-squad -onboarded NO -welcomeStep squad
+          shot 12-invite -onboarded YES -startScreen invite
+          shot 13-join -onboarded YES -startScreen join
+          shot 14-squad-settings -onboarded YES -startScreen squad
+          shot 15-pro -onboarded YES -startScreen pro
+          shot 16-create-needs-pro -onboarded YES -startScreen create
+          xcrun simctl ui "$SIM_UDID" appearance dark
+          shot 09-home-dark -onboarded YES -startScreen home
+          shot 10-pick-your-times-dark -onboarded YES -startScreen pick
+          ls -la screenshots
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/
+
+      # Also keep the latest screenshots on the ci-screenshots branch, so they can be
+      # viewed on GitHub without downloading a zip.
+      - name: Publish screenshots to the ci-screenshots branch
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          cd screenshots
+          git init -q -b ci-screenshots
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Screenshots from ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-screenshots
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-logs
+          path: |
+            xcodebuild.log
+            TestResults.xcresult
