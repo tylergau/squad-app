@@ -103,10 +103,12 @@ final class SquadStore: ObservableObject {
         return squads.flatMap(\.members).filter { seen.insert($0.id).inserted }
     }
 
-    func renameSquad(_ name: String) {
+    /// Renames one squad by its ID. Does nothing if I'm no longer in it (for example, I just left),
+    /// so a settings screen closing after Leave can't rename whichever squad is current next.
+    func renameSquad(_ squadID: String, to name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed != squad?.name else { return }
-        updateSquad(squad?.id) { $0.name = trimmed }
+        guard !trimmed.isEmpty, let current = squads.first(where: { $0.id == squadID }), trimmed != current.name else { return }
+        updateSquad(squadID) { $0.name = trimmed }
     }
 
     /// Changes the current squad's "What" choices.
