@@ -85,9 +85,14 @@ struct InviteCard: View {
 
 struct CreateSquadView: View {
     @EnvironmentObject private var store: SquadStore
+    @EnvironmentObject private var pro: ProStore
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var created: Squad?
+    @State private var showingPro = false
+
+    /// Free includes one squad; another one needs iSquad Pro.
+    private var needsPro: Bool { !Pro.canAddSquad(currentCount: store.squads.count, isPro: pro.isPro) }
 
     var body: some View {
         NavigationStack {
@@ -101,6 +106,9 @@ struct CreateSquadView: View {
                     }
                     Section { InviteCard(squad: created) }
                 } else {
+                    if needsPro {
+                        Section { ProSquadLimitNote(squadCount: store.squads.count) { showingPro = true } }
+                    }
                     Section {
                         TextField("Squad name, e.g. Book club", text: $name)
                             .textInputAutocapitalization(.words)
@@ -111,11 +119,15 @@ struct CreateSquadView: View {
             }
             .navigationTitle(created == nil ? "New squad" : "Invite")
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showingPro) {
+                // Buying Pro finishes creating the squad, if it has a name.
+                ProPaywallView { if !name.trimmingCharacters(in: .whitespaces).isEmpty { create() } }
+            }
             .toolbar {
                 if created == nil {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Create") { created = store.createSquad(name: name) }
+                        Button("Create") { if needsPro { showingPro = true } else { create() } }
                             .bold()
                             .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
@@ -125,13 +137,22 @@ struct CreateSquadView: View {
             }
         }
     }
+
+    private func create() {
+        guard created == nil else { return }
+        created = store.createSquad(name: name)
+    }
 }
 
 struct JoinSquadView: View {
     @EnvironmentObject private var store: SquadStore
+    @EnvironmentObject private var pro: ProStore
     @Environment(\.dismiss) private var dismiss
     @State private var code: String
     @State private var error: String?
+    @State private var showingPro = false
+
+    private var atFreeLimit: Bool { !Pro.canAddSquad(currentCount: store.squads.count, isPro: pro.isPro) }
 
     init(code: String = "") {
         _code = State(initialValue: code)
@@ -140,6 +161,9 @@ struct JoinSquadView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if atFreeLimit {
+                    Section { ProSquadLimitNote(squadCount: store.squads.count) { showingPro = true } }
+                }
                 Section {
                     CodeField(code: $code)
                 } footer: {
@@ -152,6 +176,10 @@ struct JoinSquadView: View {
             }
             .navigationTitle("Join a squad")
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showingPro) {
+                // Buying Pro finishes joining, if a code is typed in.
+                ProPaywallView { if InviteCode.normalize(code) != nil { join() } }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -164,6 +192,12 @@ struct JoinSquadView: View {
     }
 
     private func join() {
+        error = nil
+        // Opening a squad you're already in is always free.
+        if Pro.joinNeedsPro(alreadyMember: store.isMember(code: code), currentCount: store.squads.count, isPro: pro.isPro) {
+            showingPro = true
+            return
+        }
         switch store.joinSquad(code: code) {
         case .success: dismiss()
         case let .failure(reason): error = JoinSquadView.message(for: reason)

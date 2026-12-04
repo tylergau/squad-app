@@ -87,6 +87,8 @@ jobs:
           shot 12-invite -onboarded YES -startScreen invite
           shot 13-join -onboarded YES -startScreen join
           shot 14-squad-settings -onboarded YES -startScreen squad
+          shot 15-pro -onboarded YES -startScreen pro
+          shot 16-create-needs-pro -onboarded YES -startScreen create
           xcrun simctl ui "$SIM_UDID" appearance dark
           shot 09-home-dark -onboarded YES -startScreen home
           shot 10-pick-your-times-dark -onboarded YES -startScreen pick

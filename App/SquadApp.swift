@@ -4,11 +4,13 @@ import SquadKit
 @main
 struct SquadApp: App {
     @StateObject private var store = SquadStore.launch()
+    @StateObject private var pro = ProStore()
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(store)
+                .environmentObject(pro)
                 .tint(Theme.accent)
         }
     }
@@ -30,10 +32,13 @@ struct RootView: View {
     @State private var tab = UserDefaults.standard.string(forKey: "startScreen") == "plans" ? "plans" : "home"
     @AppStorage("onboarded") private var onboarded = false
     @AppStorage("appearance") private var appearance = Appearance.system.rawValue
+    /// Screenshot hook: -startScreen pro opens the iSquad Pro sheet.
+    @State private var showingPro = UserDefaults.standard.string(forKey: "startScreen") == "pro"
 
     var body: some View {
         tabs
             .preferredColorScheme(Appearance(rawValue: appearance)?.colorScheme)
+            .sheet(isPresented: $showingPro) { ProPaywallView() }
             .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { onboarded = !$0 })) {
                 WelcomeView()
                     .preferredColorScheme(Appearance(rawValue: appearance)?.colorScheme)
