@@ -147,6 +147,9 @@ struct SquadSettingsView: View {
     @State private var addingMember = false
     @State private var confirmingLeave = false
     @State private var squadName = ""
+    /// The squad this screen opened on. The name field always saves to this one,
+    /// never to whichever squad becomes current after leaving.
+    @State private var squadID: String?
 
     var body: some View {
         NavigationStack {
@@ -155,7 +158,7 @@ struct SquadSettingsView: View {
                     Section("Name") {
                         TextField("Squad name", text: $squadName)
                             .textInputAutocapitalization(.words)
-                            .onSubmit { store.renameSquad(squadName) }
+                            .onSubmit { saveName() }
                     }
 
                     Section { InviteCard(squad: squad) } header: { Text("Invite people") }
@@ -210,6 +213,7 @@ struct SquadSettingsView: View {
                     }
                     .confirmationDialog("Leave \(squad.name)?", isPresented: $confirmingLeave, titleVisibility: .visible) {
                         Button("Leave", role: .destructive) {
+                            squadID = nil
                             store.leaveSquad(squad.id)
                             dismiss()
                         }
@@ -224,9 +228,17 @@ struct SquadSettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.bold() } }
             .sheet(isPresented: $addingMember) { AddMemberView() }
-            .onAppear { squadName = store.squadName }
-            .onDisappear { store.renameSquad(squadName) }
+            .onAppear {
+                squadID = store.squad?.id
+                squadName = store.squadName
+            }
+            .onDisappear { saveName() }
         }
+    }
+
+    private func saveName() {
+        guard let squadID else { return }
+        store.renameSquad(squadID, to: squadName)
     }
 }
 
