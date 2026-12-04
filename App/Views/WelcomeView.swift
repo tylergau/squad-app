@@ -26,6 +26,7 @@ enum Appearance: String, CaseIterable, Identifiable {
 /// First-launch wizard: your name, create or join a squad, solo or with a partner, look, and permissions.
 struct WelcomeView: View {
     @EnvironmentObject private var store: SquadStore
+    @EnvironmentObject private var pro: ProStore
     @AppStorage("appearance") private var appearance = Appearance.system.rawValue
     @AppStorage("onboarded") private var onboarded = false
 
@@ -44,6 +45,7 @@ struct WelcomeView: View {
     @State private var joinError: String?
     @State private var calendarStatus: String?
     @State private var notificationStatus: String?
+    @State private var showingPro = false
     private let calendar = CalendarService()
 
     var body: some View {
@@ -77,6 +79,7 @@ struct WelcomeView: View {
             }
             .padding(24)
         }
+        .sheet(isPresented: $showingPro) { ProPaywallView { next() } }
     }
 
     private var canContinue: Bool {
@@ -98,6 +101,12 @@ struct WelcomeView: View {
         case .name:
             store.setMyName(name)
         case .squad:
+            // Running the welcome again while already in a squad: another one needs Pro.
+            let adding = squadChoice == .create || (squadChoice == .join && !store.isMember(code: code))
+            if adding && !Pro.canAddSquad(currentCount: store.squads.count, isPro: pro.isPro) {
+                showingPro = true
+                return
+            }
             switch squadChoice {
             case .create:
                 store.createSquad(name: squadName)
@@ -167,7 +176,7 @@ struct WelcomeView: View {
     private var squadStep: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Your squad").font(.title.bold())
-            Text("Start one and invite people with a code, or join one with a code someone sent you. You can be in as many squads as you like.")
+            Text("Start one and invite people with a code, or join one with a code someone sent you. Your first squad is free; iSquad Pro lets you be in more.")
                 .foregroundStyle(.secondary)
             Picker("Squad", selection: $squadChoice) {
                 Text("Create").tag(SquadChoice.create)

@@ -7,6 +7,10 @@ options:
     iOS: "17.0"
   createIntermediateGroups: true
 
+# Local StoreKit testing: running from Xcode uses this file instead of the App Store.
+fileGroups:
+  - StoreKit
+
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -84,5 +88,7 @@ schemes:
       targets:
         Squad: all
         SquadKitTests: [test]
+    run:
+      storeKitConfiguration: StoreKit/iSquad.storekit
     test:
       targets: [SquadKitTests]

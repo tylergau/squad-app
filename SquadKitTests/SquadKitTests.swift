@@ -343,3 +343,27 @@ final class MessagePayloadTests: XCTestCase {
         XCTAssertNil(MessagePayload(url: URL(string: "https://example.com/?id=1&type=now&title=x")!))
     }
 }
+
+final class ProTests: XCTestCase {
+    func testFreeIncludesOneSquad() {
+        XCTAssertTrue(Pro.canAddSquad(currentCount: 0, isPro: false))
+        XCTAssertFalse(Pro.canAddSquad(currentCount: 1, isPro: false))
+    }
+
+    func testProHasNoLimit() {
+        XCTAssertTrue(Pro.canAddSquad(currentCount: 1, isPro: true))
+        XCTAssertTrue(Pro.canAddSquad(currentCount: 12, isPro: true))
+    }
+
+    func testPeopleAlreadyInSeveralSquadsCantAddMoreWhenFree() {
+        // In three squads from before Pro existed: they keep them, but a fourth needs Pro.
+        XCTAssertFalse(Pro.canAddSquad(currentCount: 3, isPro: false))
+    }
+
+    func testOpeningASquadYoureInNeverNeedsPro() {
+        XCTAssertFalse(Pro.joinNeedsPro(alreadyMember: true, currentCount: 1, isPro: false))
+        XCTAssertTrue(Pro.joinNeedsPro(alreadyMember: false, currentCount: 1, isPro: false))
+        XCTAssertFalse(Pro.joinNeedsPro(alreadyMember: false, currentCount: 0, isPro: false))
+        XCTAssertFalse(Pro.joinNeedsPro(alreadyMember: false, currentCount: 1, isPro: true))
+    }
+}

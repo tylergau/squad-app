@@ -166,7 +166,7 @@ struct NoSquadView: View {
         VStack(alignment: .leading, spacing: 14) {
             LogoMark(size: 56)
             Text("Start a squad").font(.largeTitle.bold())
-            Text("A squad is a group you plan with: your friends, your family, a team. You can be in as many as you like.")
+            Text("A squad is a group you plan with: your friends, your family, a team. Your first one is free.")
                 .foregroundStyle(.secondary)
             Button("Create a squad") { sheet = .create }
                 .buttonStyle(BigButtonStyle())

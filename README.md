@@ -12,6 +12,8 @@ Plan: https://claude.ai/artifact/UN5pzev8k8NcA9HEfmFyL8
 | `SquadKitTests/` | Unit tests for SquadKit |
 | `App/` | The SwiftUI app: welcome wizard, Home, the three composers, request screens, time picker, Apple Maps search, Add to Calendar, group settings |
 | `MessagesExtension/` | The iMessage extension: "Anyone free?" with In / Maybe / Out answered in the chat; Find a date and Pick a place open the app |
+| `StoreKit/` | Local StoreKit test file for the iSquad Pro purchase, used when running from Xcode |
+| `docs/` | Notes, including [iSquad Pro](docs/pro-unlock.md) |
 | `project.yml` | XcodeGen spec; the `.xcodeproj` is generated, not committed |
 
 ## Building
@@ -29,6 +31,10 @@ mkdir -p ~/.isquad/bin && cd ~/.isquad && V=$(curl -sI https://github.com/cli/cl
 After that, plug in and unlock the phone and run `isquad`. It downloads the latest code, generates the project, signs it with your team, builds, installs and opens the app. See `scripts/isquad.sh`.
 
 The double-clickable **Install iSquad** app is built from `scripts/install-isquad-launcher.applescript` with `osacompile`; it closes its Terminal window when the install works.
+
+## iSquad Pro
+
+Free users can be in one squad. **iSquad Pro**, a one-time in-app purchase, lets you be in as many as you like. How it works, how to test it, and the App Store Connect setup are in [docs/pro-unlock.md](docs/pro-unlock.md).
 
 ## Privacy rules
 

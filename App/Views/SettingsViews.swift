@@ -6,6 +6,7 @@ import SquadKit
 /// Personal settings (top right): you, your partner, your squads, permissions, look.
 struct PersonalSettingsView: View {
     @EnvironmentObject private var store: SquadStore
+    @EnvironmentObject private var pro: ProStore
     @Environment(\.dismiss) private var dismiss
     @AppStorage("appearance") private var appearance = Appearance.system.rawValue
     @AppStorage("onboarded") private var onboarded = true
@@ -14,6 +15,7 @@ struct PersonalSettingsView: View {
     @State private var name = ""
     @State private var squadSheet: SquadSheet?
     @State private var leaving: Squad?
+    @State private var showingPro = false
     private let calendar = CalendarService()
 
     var body: some View {
@@ -64,6 +66,36 @@ struct PersonalSettingsView: View {
                     Text("My squads")
                 } footer: {
                     Text(store.squads.isEmpty ? "You're not in any squads yet." : "Tap one to switch to it. Swipe left to leave.")
+                }
+
+                Section {
+                    if pro.isPro {
+                        Label("iSquad Pro is unlocked", systemImage: "checkmark.seal.fill")
+                            .foregroundStyle(Theme.accent)
+                    } else {
+                        Button {
+                            showingPro = true
+                        } label: {
+                            HStack {
+                                Label("Get iSquad Pro", systemImage: "person.3.fill")
+                                Spacer()
+                                if let price = pro.price {
+                                    Text(price).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                    Button("Restore Purchases") { Task { await pro.restore() } }
+                        .disabled(pro.isWorking)
+                    if let notice = pro.notice {
+                        Text(notice).font(.footnote).foregroundStyle(.secondary)
+                    }
+                } header: {
+                    HStack(spacing: 6) { Text("iSquad Pro"); if !pro.isPro { ProBadge() } }
+                } footer: {
+                    Text(pro.isPro
+                         ? "Thanks! You can be in as many squads as you like."
+                         : "Free includes one squad with everything in it. Pro lets you be in as many as you like. Pay once, no subscription.")
                 }
 
                 Section {
@@ -124,6 +156,7 @@ struct PersonalSettingsView: View {
                 case let .join(code): JoinSquadView(code: code)
                 }
             }
+            .sheet(isPresented: $showingPro) { ProPaywallView() }
             .confirmationDialog("Leave \(leaving?.name ?? "")?", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }),
                                 titleVisibility: .visible, presenting: leaving) { squad in
                 Button("Leave", role: .destructive) { store.leaveSquad(squad.id) }

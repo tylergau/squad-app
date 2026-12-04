@@ -164,6 +164,12 @@ final class SquadStore: ObservableObject {
         return squads.first { $0.code == code } ?? directory.first { $0.code == code }
     }
 
+    /// Whether I'm already in the squad with this code. Opening it again never needs Pro.
+    func isMember(code input: String) -> Bool {
+        guard let code = InviteCode.normalize(input) else { return false }
+        return squads.contains { $0.code == code }
+    }
+
     enum JoinError: Error { case badCode, notFound }
 
     /// Joins the squad with this code and switches to it.
